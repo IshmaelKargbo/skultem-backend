@@ -28,5 +28,7 @@ public record SchoolFeeRowDTO(
         BigDecimal expected,
         BigDecimal paid,
         BigDecimal balance,
-        Status status) {
+        Status status,
+        // The part of balance that is past its due date (FeeStructure#overdueAmount).
+        BigDecimal overdue) {
 }

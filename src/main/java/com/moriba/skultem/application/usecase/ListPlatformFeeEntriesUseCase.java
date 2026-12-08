@@ -26,13 +26,15 @@ public class ListPlatformFeeEntriesUseCase {
     private final StudentLedgerEntryRepository repo;
     private final ResolveAcademicYearUseCase resolveAcademicYearUseCase;
     private final StudentLedgerRowMapper rowMapper;
+    private final com.moriba.skultem.application.services.SectionScopeService sectionScopeService;
 
     public Page<StudentLedgerDTO> execute(String schoolId, String academicYearId, int page, int size, String search,
             String classId, String type, String termId, boolean oldestFirst) {
         var academicYear = resolveAcademicYearUseCase.execute(schoolId, academicYearId);
 
         var direction = oldestFirst ? Sort.Direction.ASC : Sort.Direction.DESC;
-        var pageable = PageRequest.of(page, size, Sort.by(direction, "paidAt"));
+        // Same-time entries always in the same order, so pages never repeat or skip one.
+        var pageable = PageRequest.of(page, size, Sort.by(direction, "paidAt").and(Sort.by(direction, "id")));
 
         StudentLedgerEntry.TransactionType entryType = null;
         if (type != null && !type.isBlank()) {
@@ -43,7 +45,8 @@ public class ListPlatformFeeEntriesUseCase {
             }
         }
 
-        return repo.searchPlatformEntries(academicYear.getId(), schoolId, search, classId, entryType, termId, pageable)
+        return repo.searchPlatformEntries(academicYear.getId(), schoolId, search, classId, entryType, termId,
+                sectionScopeService.restrictedLevels(), pageable)
                 .map(entry -> rowMapper.toDTO(entry, schoolId));
     }
 }

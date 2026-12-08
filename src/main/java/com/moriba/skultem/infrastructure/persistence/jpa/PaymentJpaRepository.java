@@ -162,21 +162,6 @@ public interface PaymentJpaRepository
     List<Object[]> sumSchoolPaymentsGroupedByStudentAndFee(@Param("schoolId") String schoolId,
             @Param("academicYearId") String academicYearId, @Param("termId") String termId);
 
-    // School-fee payments collected in [start, end), grouped by method - backs the Daily Collection
-    // and Payment Method Summary reports. Row shape: [method, totalAmount, transactionCount].
-    @Query("""
-            select p.method, coalesce(sum(p.amount), 0), count(p)
-            from PaymentEntity p
-            where p.schoolId = :schoolId
-            and p.fee.system = false
-            and p.paidAt >= :start and p.paidAt < :end
-            and (:anyStudent = true or p.student.id in :studentIds)
-            group by p.method
-            """)
-    List<Object[]> sumSchoolPaymentsByMethodAndDateRange(@Param("schoolId") String schoolId,
-            @Param("start") Instant start, @Param("end") Instant end, @Param("anyStudent") boolean anyStudent,
-            @Param("studentIds") java.util.Collection<String> studentIds);
-
     // The school's own payments (platform fee excluded), narrowed by whichever of these are given -
     // backs the Payment History and Daily Collection transaction tables. Class is matched through a
     // sub-query on the student's enrollment for the payment's own academic year (a fee structure

@@ -403,9 +403,15 @@ public class FeeController {
         @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR', 'ACCOUNTANT')")
         public ApiResponse<StudentLedgerReportDTO> calculateLedgerReport(
                         @AuthenticationPrincipal(expression = "activeSchoolId") String school,
-                        @RequestParam(required = false) String academicYearId) {
+                        @RequestParam(required = false) String academicYearId,
+                        // The list's own filters, so the totals match the rows it shows.
+                        @RequestParam(required = false) String search,
+                        @RequestParam(required = false) String classId,
+                        @RequestParam(required = false) String type,
+                        @RequestParam(required = false) String termId) {
 
-                var res = studentLedgerReportUseCase.calculateReport(school, academicYearId);
+                var res = studentLedgerReportUseCase.calculateReport(school, academicYearId, search, classId, type,
+                                termId);
                 return new ApiResponse<>("success", 200, "Student ledger report successfully",
                                 res);
         }
@@ -417,9 +423,14 @@ public class FeeController {
         @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR', 'ACCOUNTANT')")
         public ApiResponse<PlatformFeeReportDTO> platformFeeReport(
                         @AuthenticationPrincipal(expression = "activeSchoolId") String school,
-                        @RequestParam(required = false) String academicYearId) {
+                        @RequestParam(required = false) String academicYearId,
+                        // The entries list's own filters, so the totals match the rows it shows.
+                        @RequestParam(required = false) String search,
+                        @RequestParam(required = false) String classId,
+                        @RequestParam(required = false) String type,
+                        @RequestParam(required = false) String termId) {
 
-                var res = platformFeeReportUseCase.execute(school, academicYearId);
+                var res = platformFeeReportUseCase.execute(school, academicYearId, search, classId, type, termId);
                 return new ApiResponse<>("success", 200, "Platform fee report fetched successfully", res);
         }
 

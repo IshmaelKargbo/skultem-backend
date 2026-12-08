@@ -56,7 +56,8 @@ public class GetPaymentHistoryReportUseCase {
             streamId = session.getStream() != null ? session.getStream().getId() : null;
         }
 
-        Sort sort = Sort.by(Sort.Direction.DESC, "paidAt");
+        // Newest first; same-time payments always in the same order, so pages never repeat or skip one.
+        Sort sort = Sort.by(Sort.Direction.DESC, "paidAt").and(Sort.by(Sort.Direction.DESC, "id"));
         Pageable pageable = size > 0 ? PageRequest.of(page, size, sort) : Pageable.unpaged(sort);
 
         var payments = paymentRepo.searchSchoolPayments(schoolId, from, to, academicYearId, termId, classId,

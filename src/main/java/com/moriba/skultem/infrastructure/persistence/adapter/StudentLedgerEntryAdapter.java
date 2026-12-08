@@ -111,6 +111,14 @@ public class StudentLedgerEntryAdapter implements StudentLedgerEntryRepository {
     }
 
     @Override
+    public Page<StudentLedgerEntry> searchPlatformEntries(String academicYearId, String schoolId, String search,
+            String classId, StudentLedgerEntry.TransactionType type, String termId, Collection<Level> levels,
+            Pageable pageable) {
+        return repo.searchPlatformEntries(academicYearId, schoolId, search, classId, type, termId, levels, pageable)
+                .map(StudentLedgerEntryMapper::toDomain);
+    }
+
+    @Override
     public Page<StudentLedgerEntry> findPlatformEntries(String academicYearId, String schoolId,
             Pageable pageable) {
         return repo.findPlatformEntries(academicYearId, schoolId, pageable).map(StudentLedgerEntryMapper::toDomain);

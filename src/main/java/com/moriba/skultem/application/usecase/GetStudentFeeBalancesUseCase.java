@@ -66,10 +66,9 @@ public class GetStudentFeeBalancesUseCase {
             BigDecimal expected = sum(studentRows, SchoolFeeRowDTO::expected);
             BigDecimal paid = sum(studentRows, SchoolFeeRowDTO::paid);
             BigDecimal balance = sum(studentRows, SchoolFeeRowDTO::balance);
-            var studentStatus = FeeCollectionCalculator.resolveStatus(expected, paid);
-
             all.add(new StudentFeeBalanceDTO(entry.getKey(), first.admissionNumber(), first.studentName(),
-                    first.className(), expected, paid, balance, studentStatus.name()));
+                    first.className(), expected, paid, balance, status(paid, balance).name(),
+                    sum(studentRows, SchoolFeeRowDTO::overdue)));
         }
 
         String statusFilter = blankToNull(status);
@@ -84,13 +83,15 @@ public class GetStudentFeeBalancesUseCase {
 
         Comparator<StudentFeeBalanceDTO> comparator = switch (sortBy == null ? SortBy.NAME : sortBy) {
             case BALANCE -> Comparator.comparing(StudentFeeBalanceDTO::balance);
-            case CLASS -> Comparator.comparing(s -> s.className() == null ? "" : s.className(),
-                    String.CASE_INSENSITIVE_ORDER);
+            case CLASS -> Comparator.comparing(s -> s.className() == null ? "" : s.className(), GetStudentFeeBalancesUseCase::natural);
             case NAME -> Comparator.comparing(StudentFeeBalanceDTO::studentName, String.CASE_INSENSITIVE_ORDER);
         };
         if (!ascending) {
             comparator = comparator.reversed();
         }
+        // Ties always in the same order, so moving between pages never repeats or skips a student.
+        comparator = comparator.thenComparing(StudentFeeBalanceDTO::studentName, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(StudentFeeBalanceDTO::studentId);
 
         var sorted = rangeFiltered.stream().sorted(comparator).toList();
 
@@ -108,6 +109,34 @@ public class GetStudentFeeBalancesUseCase {
         }
 
         return new PageImpl<>(pageContent, pageable, total);
+    }
+
+    // From the money still owed, fee by fee: an overpayment on one fee never makes a student "paid" while another
+    // fee is still owed (the same rule as the Term Summary and Fees Dashboard counts).
+    static FeeCollectionCalculator.Status status(BigDecimal paid, BigDecimal balance) {
+        if (balance.signum() <= 0) return FeeCollectionCalculator.Status.PAID;
+        return paid.signum() > 0 ? FeeCollectionCalculator.Status.PARTIALLY_PAID : FeeCollectionCalculator.Status.NO_PAYMENT;
+    }
+
+    // "JSS 2" before "JSS 10": runs of digits compare as numbers, the rest ignoring case.
+    static int natural(String a, String b) {
+        int i = 0, j = 0;
+        while (i < a.length() && j < b.length()) {
+            char ca = a.charAt(i), cb = b.charAt(j);
+            if (Character.isDigit(ca) && Character.isDigit(cb)) {
+                int si = i, sj = j;
+                while (i < a.length() && Character.isDigit(a.charAt(i))) i++;
+                while (j < b.length() && Character.isDigit(b.charAt(j))) j++;
+                int cmp = new java.math.BigInteger(a.substring(si, i)).compareTo(new java.math.BigInteger(b.substring(sj, j)));
+                if (cmp != 0) return cmp;
+            } else {
+                int cmp = Character.compare(Character.toLowerCase(ca), Character.toLowerCase(cb));
+                if (cmp != 0) return cmp;
+                i++;
+                j++;
+            }
+        }
+        return Integer.compare(a.length() - i, b.length() - j);
     }
 
     private String resolveClassSessionKey(String schoolId, String classSessionId) {

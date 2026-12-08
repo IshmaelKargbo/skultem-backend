@@ -13,5 +13,7 @@ public record StudentFeeBalanceDTO(
         BigDecimal expected,
         BigDecimal paid,
         BigDecimal balance,
-        String status) {
+        String status,
+        // The part of balance past its due date.
+        BigDecimal overdue) {
 }

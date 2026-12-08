@@ -45,7 +45,8 @@ public class ListStudentLedgerBySchoolUseCase {
         var academicYear = resolveAcademicYearUseCase.execute(schoolId, academicYearId);
 
         var direction = oldestFirst ? Sort.Direction.ASC : Sort.Direction.DESC;
-        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, "paidAt"));
+        // Same-time entries always in the same order, so pages never repeat or skip one.
+        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, "paidAt").and(Sort.by(direction, "id")));
 
         StudentLedgerEntry.TransactionType entryType = null;
         if (type != null && !type.isBlank()) {

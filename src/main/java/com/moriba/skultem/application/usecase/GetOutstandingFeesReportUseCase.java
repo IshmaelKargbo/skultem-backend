@@ -50,23 +50,29 @@ public class GetOutstandingFeesReportUseCase {
             if (balance.compareTo(BigDecimal.ZERO) <= 0) {
                 continue; // only students who actually owe something
             }
-            var status = FeeCollectionCalculator.resolveStatus(expected, paid);
             studentBalances.add(new StudentFeeBalanceDTO(entry.getKey(), first.admissionNumber(), first.studentName(),
-                    first.className(), expected, paid, balance, status.name()));
+                    first.className(), expected, paid, balance, GetStudentFeeBalancesUseCase.status(paid, balance).name(),
+                    sum(studentRows, SchoolFeeRowDTO::overdue)));
         }
 
         BigDecimal totalOutstanding = sum(studentBalances, StudentFeeBalanceDTO::balance);
 
+        BigDecimal totalOverdue = sum(studentBalances, StudentFeeBalanceDTO::overdue);
+        int studentsOverdue = (int) studentBalances.stream().filter(s -> s.overdue().signum() > 0).count();
+        BigDecimal totalExpected = sum(rows, SchoolFeeRowDTO::expected);
+
+        // Most owed first; ties by name, so the list is the same every time.
         var topStudents = studentBalances.stream()
-                .sorted(Comparator.comparing(StudentFeeBalanceDTO::balance).reversed())
+                .sorted(Comparator.comparing(StudentFeeBalanceDTO::balance).reversed()
+                        .thenComparing(StudentFeeBalanceDTO::studentName, String.CASE_INSENSITIVE_ORDER))
                 .limit(TOP_STUDENTS_LIMIT)
                 .toList();
 
         var byClass = buildClassOutstanding(schoolId, academicYear.getId(), rows);
         var byFeeType = buildFeeTypeOutstanding(rows);
 
-        return new OutstandingFeesReportDTO(totalOutstanding, studentBalances.size(), byClass, byFeeType,
-                topStudents);
+        return new OutstandingFeesReportDTO(totalOutstanding, studentBalances.size(), totalOverdue, studentsOverdue,
+                totalExpected, byClass, byFeeType, topStudents);
     }
 
     // Grouped by class SESSION (class + section + stream) - see GenerateFeeTermSummaryUseCase for
@@ -103,8 +109,11 @@ public class GetOutstandingFeesReportUseCase {
                     .map(s -> s.getId())
                     .orElse(null);
 
+            BigDecimal expected = sum(classRows, SchoolFeeRowDTO::expected);
             result.add(new ClassOutstandingRowDTO(classSessionId, classRows.get(0).className(), outstanding,
-                    (int) studentsWithOutstanding));
+                    (int) studentsWithOutstanding, sum(classRows, SchoolFeeRowDTO::overdue),
+                    (int) classRows.stream().map(SchoolFeeRowDTO::studentId).distinct().count(), expected,
+                    FeeCollectionCalculator.rate(sum(classRows, SchoolFeeRowDTO::paid), expected)));
         }
 
         result.sort(Comparator.comparing(ClassOutstandingRowDTO::outstanding).reversed());
@@ -128,7 +137,8 @@ public class GetOutstandingFeesReportUseCase {
                     .distinct()
                     .count();
             result.add(new FeeTypeOutstandingRowDTO(entry.getKey(), typeRows.get(0).feeCategoryName(), outstanding,
-                    (int) studentsWithOutstanding));
+                    (int) studentsWithOutstanding, sum(typeRows, SchoolFeeRowDTO::overdue),
+                    sum(typeRows, SchoolFeeRowDTO::expected)));
         }
 
         result.sort(Comparator.comparing(FeeTypeOutstandingRowDTO::outstanding).reversed());

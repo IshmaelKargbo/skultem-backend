@@ -16,6 +16,6 @@ COPY src ./src
 # Build application
 RUN mvn package -B -DskipTests
 
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=55 -XX:MaxMetaspaceSize=192m -Xss512k"
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50 -XX:MaxMetaspaceSize=384m -Xss512k -XX:+UseG1GC"
 
 CMD ["java", "-jar", "target/skultem-0.0.1-SNAPSHOT.jar"]

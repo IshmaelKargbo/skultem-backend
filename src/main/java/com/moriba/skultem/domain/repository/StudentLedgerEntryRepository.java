@@ -54,6 +54,11 @@ public interface StudentLedgerEntryRepository {
         Page<StudentLedgerEntry> searchPlatformEntries(String academicYearId, String schoolId, String search,
                         String classId, StudentLedgerEntry.TransactionType type, String termId, Pageable pageable);
 
+        /** Section-limited variant - only students enrolled that year at these levels (null = no filter). */
+        Page<StudentLedgerEntry> searchPlatformEntries(String academicYearId, String schoolId, String search,
+                        String classId, StudentLedgerEntry.TransactionType type, String termId,
+                        Collection<Level> levels, Pageable pageable);
+
         /** Only the platform fee's entries for a year: the fee charged to students and payments towards it. */
         Page<StudentLedgerEntry> findPlatformEntries(String academicYearId, String schoolId, Pageable pageable);
 

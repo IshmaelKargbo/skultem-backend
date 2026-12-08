@@ -129,4 +129,21 @@ class FeeInstallmentPlanTest {
         assertThat(fee.isAllowInstallment()).isFalse();
         assertThatThrownBy(() -> fee.setInstallmentPlan(List.of())).isInstanceOf(RuleException.class);
     }
+
+    @Test
+    void theOverdueAmountIsWhatIsLeftOnPartsAlreadyDue() {
+        var fee = fee("1000", true);
+        fee.setInstallmentPlan(threeParts());
+        var february = LocalDate.of(2027, 2, 1); // October's 500 and January's 300 are due
+        assertThat(fee.overdueAmount(new BigDecimal("600"), BigDecimal.ZERO, february)).isEqualByComparingTo("200");
+        assertThat(fee.overdueAmount(new BigDecimal("800"), BigDecimal.ZERO, february)).isEqualByComparingTo("0");
+        assertThat(fee.overdueAmount(BigDecimal.ZERO, BigDecimal.ZERO, LocalDate.of(2026, 10, 1))).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void withoutAPlanAllThatIsLeftIsOverdueOnceTheDueDatePasses() {
+        var fee = fee("1000", false); // due in April
+        assertThat(fee.overdueAmount(new BigDecimal("300"), new BigDecimal("100"), APR)).isEqualByComparingTo("0");
+        assertThat(fee.overdueAmount(new BigDecimal("300"), new BigDecimal("100"), APR.plusDays(1))).isEqualByComparingTo("600");
+    }
 }

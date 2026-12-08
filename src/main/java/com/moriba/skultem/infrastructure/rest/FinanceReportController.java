@@ -27,6 +27,38 @@ import lombok.RequiredArgsConstructor;
 public class FinanceReportController {
     private final FinanceReportUseCase reportUseCase;
     private final SearchTransactionsUseCase searchTransactionsUseCase;
+    private final com.moriba.skultem.application.usecase.SummarizeTransactionsUseCase summarizeTransactionsUseCase;
+
+    // The totals above the Transactions list, for the same year and filters - money in, money out, fees charged
+    // and adjustments, rather than raw debits and credits.
+    @com.moriba.skultem.infrastructure.security.SectionNeutral
+    @GetMapping("/transactions/summary")
+    @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR', 'ACCOUNTANT')")
+    public ApiResponse<com.moriba.skultem.application.dto.TransactionSummaryDTO> transactionSummary(
+            @AuthenticationPrincipal(expression = "activeSchoolId") String school,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String direction,
+            @RequestParam(required = false) String referenceType,
+            @RequestParam(required = false) String academicYearId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return new ApiResponse<>("success", 200, "Transaction summary fetched successfully",
+                summarizeTransactionsUseCase.execute(school, academicYearId, type, direction, referenceType, from, to));
+    }
+    private final com.moriba.skultem.application.usecase.FinancialOverviewUseCase financialOverviewUseCase;
+
+    // The Reports section: fees expected, collected and owed, money in and out by month, expenses by category and
+    // payment methods, for the academic year (default: the one being viewed / active) or one term of it.
+    @com.moriba.skultem.infrastructure.security.SectionNeutral
+    @GetMapping("/overview")
+    @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR', 'ACCOUNTANT')")
+    public ApiResponse<com.moriba.skultem.application.dto.FinancialOverviewDTO> overview(
+            @AuthenticationPrincipal(expression = "activeSchoolId") String school,
+            @RequestParam(required = false) String academicYearId,
+            @RequestParam(required = false) String termId) {
+        return new ApiResponse<>("success", 200, "Financial overview fetched successfully",
+                financialOverviewUseCase.execute(school, academicYearId, termId));
+    }
 
     // The Transactions page's list, narrowed by type / direction / what it relates to / date range.
 @com.moriba.skultem.infrastructure.security.SectionNeutral

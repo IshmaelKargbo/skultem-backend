@@ -11,5 +11,8 @@ public record FeeTermSummaryDTO(
         int totalStudents,
         int fullyPaidStudents,
         int studentsWithBalance,
+        // Of those with a balance: some paid, nothing paid yet.
+        int partlyPaidStudents,
+        int noPaymentStudents,
         List<ClassFeeSummaryRowDTO> classes) {
 }

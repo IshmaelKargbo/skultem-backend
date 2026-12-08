@@ -346,6 +346,26 @@ public class FeeStructure extends AggregateRoot<String> {
         return dueDate != null && dueDate.isBefore(today);
     }
 
+    /**
+     * How much of what is still owed is past its due date: with an installment plan, what is left on the parts
+     * already due; otherwise all of it once the fee's own due date has passed. Zero when nothing is late.
+     */
+    public BigDecimal overdueAmount(BigDecimal paid, BigDecimal discount, LocalDate today) {
+        BigDecimal net = amount.subtract(orZero(discount)).max(BigDecimal.ZERO);
+        BigDecimal left = net.subtract(orZero(paid)).max(BigDecimal.ZERO);
+        if (left.signum() == 0) {
+            return BigDecimal.ZERO;
+        }
+        if (hasInstallmentPlan()) {
+            return installmentStatuses(paid, discount, today).stream()
+                    .filter(s -> s.state() == InstallmentStatus.State.OVERDUE)
+                    .map(InstallmentStatus::remaining)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add)
+                    .min(left);
+        }
+        return dueDate != null && dueDate.isBefore(today) ? left : BigDecimal.ZERO;
+    }
+
     private static BigDecimal orZero(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
     }

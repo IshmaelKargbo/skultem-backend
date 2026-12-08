@@ -16,5 +16,8 @@ public record ClassFeeSummaryRowDTO(
         double collectionRate,
         int totalStudents,
         int fullyPaidStudents,
-        int studentsWithBalance) {
+        // Everyone who still owes = partlyPaidStudents + noPaymentStudents.
+        int studentsWithBalance,
+        int partlyPaidStudents,
+        int noPaymentStudents) {
 }

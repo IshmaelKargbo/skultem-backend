@@ -11,5 +11,7 @@ public record StudentLedgerDTO(
                 String description,
                 BigDecimal debit,
                 BigDecimal credit,
-                BigDecimal balance) {
+                BigDecimal balance,
+                String id,
+                String studentId) {
 }

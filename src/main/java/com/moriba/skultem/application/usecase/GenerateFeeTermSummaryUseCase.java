@@ -62,20 +62,9 @@ public class GenerateFeeTermSummaryUseCase {
         BigDecimal totalOutstanding = filtered.stream().map(SchoolFeeRowDTO::balance).reduce(BigDecimal.ZERO, BigDecimal::add);
         double collectionRate = FeeCollectionCalculator.rate(totalCollected, totalExpected);
 
-        Map<String, List<SchoolFeeRowDTO>> byStudent = filtered.stream()
-                .collect(Collectors.groupingBy(SchoolFeeRowDTO::studentId));
-        int fullyPaid = 0, withBalance = 0;
-        for (var studentRows : byStudent.values()) {
-            BigDecimal balance = studentRows.stream().map(SchoolFeeRowDTO::balance).reduce(BigDecimal.ZERO, BigDecimal::add);
-            if (balance.compareTo(BigDecimal.ZERO) <= 0) {
-                fullyPaid++;
-            } else {
-                withBalance++;
-            }
-        }
-
+        int[] counts = studentCounts(filtered);
         return new FeeTermSummaryDTO(totalExpected, totalCollected, totalOutstanding, collectionRate,
-                byStudent.size(), fullyPaid, withBalance, classes);
+                counts[0], counts[1], counts[2] + counts[3], counts[2], counts[3], classes);
     }
 
     // Groups by class SESSION (class + section + stream) - "SSS 1 Science" and "SSS 1 Art" are
@@ -87,6 +76,8 @@ public class GenerateFeeTermSummaryUseCase {
                 .collect(Collectors.groupingBy(SchoolFeeRowDTO::classSessionKey));
 
         List<ClassFeeSummaryRowDTO> result = new ArrayList<>();
+        Map<String, Integer> order = new java.util.HashMap<>();
+        Map<ClassFeeSummaryRowDTO, String> keys = new java.util.IdentityHashMap<>();
         for (var entry : byClass.entrySet()) {
             var classRows = entry.getValue();
             String[] parts = entry.getKey().split("\\|", -1);
@@ -97,36 +88,52 @@ public class GenerateFeeTermSummaryUseCase {
             // Best-effort only - a session that can't be resolved (e.g. section/stream since
             // reassigned) still gets a row, just without a linkable id; the display name/totals
             // (from the rows themselves) never depend on this lookup succeeding.
-            String classSessionId = (streamId.isEmpty()
+            var session = (streamId.isEmpty()
                     ? classSessionRepo.findByClassIdAndAcademicYearIdAndSectionIdAndSchoolId(clazzId, academicYearId,
                             sectionId, schoolId)
                     : classSessionRepo.findByClassIdAndAcademicYearIdAndSectionIdAndStreamIdAndSchoolId(clazzId,
                             academicYearId, sectionId, streamId, schoolId))
-                    .map(s -> s.getId())
                     .orElse(null);
+            String classSessionId = session != null ? session.getId() : null;
+            if (session != null && session.getClazz() != null) {
+                order.put(entry.getKey(), session.getClazz().getDisplayOrder());
+            }
 
             BigDecimal expected = classRows.stream().map(SchoolFeeRowDTO::expected).reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal collected = classRows.stream().map(SchoolFeeRowDTO::paid).reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal outstanding = classRows.stream().map(SchoolFeeRowDTO::balance).reduce(BigDecimal.ZERO, BigDecimal::add);
             double rate = FeeCollectionCalculator.rate(collected, expected);
 
-            Map<String, List<SchoolFeeRowDTO>> byStudent = classRows.stream()
-                    .collect(Collectors.groupingBy(SchoolFeeRowDTO::studentId));
-            int fullyPaid = 0, withBalance = 0;
-            for (var studentRows : byStudent.values()) {
-                BigDecimal balance = studentRows.stream().map(SchoolFeeRowDTO::balance).reduce(BigDecimal.ZERO, BigDecimal::add);
-                if (balance.compareTo(BigDecimal.ZERO) <= 0) {
-                    fullyPaid++;
-                } else {
-                    withBalance++;
-                }
-            }
-
-            result.add(new ClassFeeSummaryRowDTO(classSessionId, classRows.get(0).className(), null, null, expected,
-                    collected, outstanding, rate, byStudent.size(), fullyPaid, withBalance));
+            int[] counts = studentCounts(classRows);
+            String sectionName = session != null && session.getSection() != null ? session.getSection().getName() : null;
+            String streamName = session != null && session.getStream() != null ? session.getStream().getName() : null;
+            result.add(new ClassFeeSummaryRowDTO(classSessionId, classRows.get(0).className(), sectionName, streamName,
+                    expected, collected, outstanding, rate, counts[0], counts[1], counts[2] + counts[3], counts[2],
+                    counts[3]));
+            keys.put(result.get(result.size() - 1), entry.getKey());
         }
 
-        result.sort((a, b) -> a.className().compareToIgnoreCase(b.className()));
+        // The school's class order (nursery first, then up), then by name - not A-Z, which put "JSS 10" before "JSS 2".
+        result.sort(java.util.Comparator
+                .comparingInt((ClassFeeSummaryRowDTO r) -> order.getOrDefault(keys.get(r), Integer.MAX_VALUE))
+                .thenComparing(r -> r.className(), String.CASE_INSENSITIVE_ORDER));
         return result;
+    }
+
+    // [students, fully paid, part paid, nothing paid] - each student's fees in these rows taken together.
+    static int[] studentCounts(List<SchoolFeeRowDTO> rows) {
+        Map<String, BigDecimal[]> byStudent = new java.util.HashMap<>();
+        for (var r : rows) {
+            var t = byStudent.computeIfAbsent(r.studentId(), k -> new BigDecimal[] { BigDecimal.ZERO, BigDecimal.ZERO });
+            t[0] = t[0].add(r.paid());
+            t[1] = t[1].add(r.balance());
+        }
+        int full = 0, part = 0, none = 0;
+        for (var t : byStudent.values()) {
+            if (t[1].signum() <= 0) full++;
+            else if (t[0].signum() > 0) part++;
+            else none++;
+        }
+        return new int[] { byStudent.size(), full, part, none };
     }
 }

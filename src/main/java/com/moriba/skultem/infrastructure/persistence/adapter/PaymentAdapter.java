@@ -131,13 +131,6 @@ public class PaymentAdapter implements PaymentRepository {
     }
 
     @Override
-    public List<Object[]> sumSchoolPaymentsByMethodAndDateRange(String schoolId, Instant start, Instant end,
-            java.util.Collection<String> studentIds) {
-        return repo.sumSchoolPaymentsByMethodAndDateRange(schoolId, start, end, studentIds == null,
-                studentIds == null || studentIds.isEmpty() ? java.util.List.of("-") : studentIds);
-    }
-
-    @Override
     public Page<Payment> searchSchoolPayments(String schoolId, Instant from, Instant to, String academicYearId,
             String termId, String classId, String sectionId, String streamId, String studentId,
             Payment.PaymentMethod method, String recordedByUserId, java.util.Collection<String> studentIds, Pageable pageable) {

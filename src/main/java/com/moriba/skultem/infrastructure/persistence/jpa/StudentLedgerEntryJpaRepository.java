@@ -144,25 +144,37 @@ public interface StudentLedgerEntryJpaRepository
                         Collection<Level> levels, Pageable pageable) {
                 var spec = narrowedBy(academicYearId, schoolId, search, classId, type, termId)
                                 .and(schoolFeeEntries(schoolId));
-                if (levels != null) {
-                        spec = spec.and((root, query, cb) -> {
-                                var enrolled = query.subquery(String.class);
-                                var enrollment = enrolled.from(EnrollmentEntity.class);
-                                enrolled.select(enrollment.get("student").get("id")).where(
-                                                cb.equal(enrollment.get("schoolId"), schoolId),
-                                                cb.equal(enrollment.get("academicYear").get("id"), academicYearId),
-                                                enrollment.get("clazz").get("level").in(levels));
-                                return root.get("studentId").in(enrolled);
-                        });
-                }
-                return findAll(spec, pageable);
+                return findAll(atLevels(spec, academicYearId, schoolId, levels), pageable);
         }
 
         /** Only the platform fee's entries, narrowed the same way - see {@link #narrowedBy}. */
         default Page<StudentLedgerEntryEntity> searchPlatformEntries(String academicYearId, String schoolId,
                         String search, String classId, TransactionType type, String termId, Pageable pageable) {
-                return findAll(narrowedBy(academicYearId, schoolId, search, classId, type, termId)
-                                .and(platformFeeEntries(schoolId)), pageable);
+                return searchPlatformEntries(academicYearId, schoolId, search, classId, type, termId, null, pageable);
+        }
+
+        /** {@link #searchPlatformEntries} for a section-limited caller - levels null = whole school. */
+        default Page<StudentLedgerEntryEntity> searchPlatformEntries(String academicYearId, String schoolId,
+                        String search, String classId, TransactionType type, String termId,
+                        Collection<Level> levels, Pageable pageable) {
+                var spec = narrowedBy(academicYearId, schoolId, search, classId, type, termId)
+                                .and(platformFeeEntries(schoolId));
+                return findAll(atLevels(spec, academicYearId, schoolId, levels), pageable);
+        }
+
+        /** Only students enrolled that year at one of these levels; levels == null leaves spec as it is. */
+        private static Specification<StudentLedgerEntryEntity> atLevels(Specification<StudentLedgerEntryEntity> spec,
+                        String academicYearId, String schoolId, Collection<Level> levels) {
+                if (levels == null) return spec;
+                return spec.and((root, query, cb) -> {
+                        var enrolled = query.subquery(String.class);
+                        var enrollment = enrolled.from(EnrollmentEntity.class);
+                        enrolled.select(enrollment.get("student").get("id")).where(
+                                        cb.equal(enrollment.get("schoolId"), schoolId),
+                                        cb.equal(enrollment.get("academicYear").get("id"), academicYearId),
+                                        enrollment.get("clazz").get("level").in(levels));
+                        return root.get("studentId").in(enrolled);
+                });
         }
 
         default Page<StudentLedgerEntryEntity> findSchoolEntries(String academicYearId, String schoolId,

@@ -9,7 +9,7 @@ import java.util.List;
 import com.moriba.skultem.application.dto.PaymentMethodAmountDTO;
 import com.moriba.skultem.domain.model.Payment.PaymentMethod;
 
-// Turns a [method, amount, count] projection (PaymentJpaRepository#sumSchoolPaymentsByMethodAndDateRange)
+// Turns [method, amount, count] rows (built from the payments by each report)
 // into the sorted, percentage-of-total rows both the Daily Collection and Payment Method Summary
 // reports show, so the two can never compute "percentage of total" differently.
 public class PaymentMethodRowMapper {

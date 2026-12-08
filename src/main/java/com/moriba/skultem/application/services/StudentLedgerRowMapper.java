@@ -38,6 +38,8 @@ public class StudentLedgerRowMapper {
                 entry.getDescription(),
                 debit.compareTo(BigDecimal.ZERO) > 0 ? debit : null,
                 credit.compareTo(BigDecimal.ZERO) > 0 ? credit : null,
-                entry.getBalance());
+                entry.getBalance(),
+                entry.getId(),
+                entry.getStudentId());
     }
 }

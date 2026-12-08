@@ -48,6 +48,8 @@ public class FeeReportController {
     private final GetDailyCollectionReportUseCase getDailyCollectionReportUseCase;
     private final GetPaymentHistoryReportUseCase getPaymentHistoryReportUseCase;
     private final GetPaymentMethodSummaryUseCase getPaymentMethodSummaryUseCase;
+    private final com.moriba.skultem.domain.repository.PaymentReversalRepository paymentReversalRepo;
+    private final com.moriba.skultem.application.services.SectionStudentScope sectionStudentScope;
 
     @GetMapping("/dashboard")
     @PreAuthorize(REPORT_ROLES)
@@ -135,7 +137,8 @@ public class FeeReportController {
             @RequestParam(required = true, defaultValue = "10") Integer size,
             @RequestParam(required = true, defaultValue = "1") Integer page) {
 
-        var zone = java.time.ZoneId.systemDefault();
+        // Days are the school's days, like every other date in the reports.
+        var zone = com.moriba.skultem.domain.shared.SchoolTimeZone.ZONE;
         var start = from != null ? from.atStartOfDay(zone).toInstant() : null;
         var end = to != null ? to.plusDays(1).atStartOfDay(zone).toInstant() : null;
         PaymentMethod parsedMethod = (method != null && !method.isBlank()) ? PaymentMethod.valueOf(method) : null;
@@ -148,6 +151,25 @@ public class FeeReportController {
                 "pages", res.getTotalPages());
 
         return new ApiResponse<>("success", 200, "Payment history fetched successfully", res.getContent(), meta);
+    }
+
+    // Payments reversed as mistakes, with who reversed them, when and why - the audit trail beside Payment History.
+    // from/to: when they were reversed (the school's days); academicYearId/termId: the fee they had paid.
+    @GetMapping("/payment-reversals")
+    @PreAuthorize(REPORT_ROLES)
+    public ApiResponse<java.util.List<com.moriba.skultem.application.dto.PaymentReversalRowDTO>> paymentReversals(
+            @AuthenticationPrincipal(expression = "activeSchoolId") String school,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String academicYearId,
+            @RequestParam(required = false) String termId,
+            @RequestParam(required = false) String studentId) {
+        var zone = com.moriba.skultem.domain.shared.SchoolTimeZone.ZONE;
+        var start = from != null ? from.atStartOfDay(zone).toInstant() : null;
+        var end = to != null ? to.plusDays(1).atStartOfDay(zone).toInstant() : null;
+        var res = paymentReversalRepo.find(school, start, end, academicYearId, termId, studentId,
+                sectionStudentScope.studentIds(school));
+        return new ApiResponse<>("success", 200, "Payment reversals fetched successfully", res);
     }
 
     @GetMapping("/payment-methods")

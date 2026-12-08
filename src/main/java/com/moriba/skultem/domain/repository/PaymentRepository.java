@@ -65,11 +65,6 @@ public interface PaymentRepository {
     /** Paid-so-far per (student, fee) pair for the school's own fees - row shape [studentId, feeId, totalPaid]. */
     List<Object[]> sumSchoolPaymentsGroupedByStudentAndFee(String schoolId, String academicYearId, String termId);
 
-    /** School-fee payments in [start, end), grouped by method - row shape [method, totalAmount, count]. */
-    // studentIds: only these students' payments (section-limited staff); null = everyone.
-    List<Object[]> sumSchoolPaymentsByMethodAndDateRange(String schoolId, Instant start, Instant end,
-            java.util.Collection<String> studentIds);
-
     /** The school's own payments (platform fee excluded), narrowed by whichever of these are given. */
     Page<Payment> searchSchoolPayments(String schoolId, Instant from, Instant to, String academicYearId,
             String termId, String classId, String sectionId, String streamId, String studentId,

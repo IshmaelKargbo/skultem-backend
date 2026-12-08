@@ -1,7 +1,6 @@
 package com.moriba.skultem.application.usecase;
 
 import java.time.LocalDate;
-import java.time.ZoneId;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -38,7 +37,9 @@ public class SearchTransactionsUseCase {
     public Page<TransactionDTO> execute(String schoolId, String academicYearId, int page, int size, String type,
             String direction, String referenceType, LocalDate from, LocalDate to, boolean oldestFirst) {
 
-        var sort = Sort.by(oldestFirst ? Sort.Direction.ASC : Sort.Direction.DESC, "createdAt");
+        // Same-time entries always in the same order, so pages never repeat or skip one.
+        var dir = oldestFirst ? Sort.Direction.ASC : Sort.Direction.DESC;
+        var sort = Sort.by(dir, "createdAt").and(Sort.by(dir, "id"));
         var pageable = PageRequest.of(page, size, sort);
 
         String yearId;
@@ -51,9 +52,9 @@ public class SearchTransactionsUseCase {
             return Page.empty(pageable);
         }
 
-        // Whole days in the school's timezone (the JVM is pinned to it - see SkultemApplication); the
-        // end date is inclusive, so the range runs up to the start of the day after it.
-        var zone = ZoneId.systemDefault();
+        // Whole days in the school's time zone; the end date is inclusive, so the range runs up to the start
+        // of the day after it.
+        var zone = com.moriba.skultem.domain.shared.SchoolTimeZone.ZONE;
         var fromInstant = from != null ? from.atStartOfDay(zone).toInstant() : null;
         var toExclusive = to != null ? to.plusDays(1).atStartOfDay(zone).toInstant() : null;
 

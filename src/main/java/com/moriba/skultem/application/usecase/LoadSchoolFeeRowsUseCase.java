@@ -47,6 +47,16 @@ public class LoadSchoolFeeRowsUseCase {
         }
 
         var scope = sectionScopeService.current();
+        java.time.LocalDate today = java.time.LocalDate.now(com.moriba.skultem.domain.shared.SchoolTimeZone.ZONE);
+        // A class taught in more than one section is labelled with the section ("JSS 1 A", "JSS 1 B"), so two
+        // sections never read as one class; a class with a single section keeps its plain name.
+        Map<String, java.util.Set<String>> sectionsByClass = new HashMap<>();
+        for (var studentFee : fees) {
+            var e = studentFee.getEnrollment();
+            if (e == null || e.getClazz() == null) continue;
+            sectionsByClass.computeIfAbsent(e.getClazz().getId(), k -> new java.util.HashSet<>())
+                    .add(e.getSection() != null ? e.getSection().getId() : "");
+        }
         List<SchoolFeeRowDTO> rows = new ArrayList<>();
         for (var studentFee : fees) {
             var fee = studentFee.getFee();
@@ -69,11 +79,17 @@ public class LoadSchoolFeeRowsUseCase {
             BigDecimal netPayable = fee.getAmount().subtract(discount);
             BigDecimal paid = paidByStudentAndFee.getOrDefault(student.getId() + "|" + fee.getId(), BigDecimal.ZERO);
             BigDecimal balance = FeeCollectionCalculator.balance(netPayable, paid);
+            BigDecimal overdue = fee.overdueAmount(paid, discount, today);
             var status = FeeCollectionCalculator.resolveStatus(netPayable, paid);
 
             String classSessionKey = clazz.getId() + "|" + (section != null ? section.getId() : "")
                     + "|" + (stream != null ? stream.getId() : "");
-            String className = stream != null ? clazz.getName() + " (" + stream.getName() + ")" : clazz.getName();
+            String base = clazz.getName();
+            if (section != null && section.getName() != null && !section.getName().isBlank()
+                    && sectionsByClass.getOrDefault(clazz.getId(), java.util.Set.of()).size() > 1) {
+                base = base + " " + section.getName();
+            }
+            String className = stream != null ? base + " (" + stream.getName() + ")" : base;
 
             rows.add(new SchoolFeeRowDTO(
                     student.getId(),
@@ -88,7 +104,8 @@ public class LoadSchoolFeeRowsUseCase {
                     netPayable,
                     paid,
                     balance,
-                    status));
+                    status,
+                    overdue));
         }
 
         return rows;
