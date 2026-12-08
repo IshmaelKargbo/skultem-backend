@@ -28,6 +28,11 @@ public record CreateFeeDiscountDTO(
 
         @NotEmpty(message = "Select at least one fee") List<@Valid FeeItem> fees) {
 
+    /** The fee ids alone - what the controller's section check reads, without a SpEL projection. */
+    public List<String> feeIds() {
+        return fees == null ? List.of() : fees.stream().map(FeeItem::feeId).toList();
+    }
+
     // Each fee carries its own value, so one discount can be 100% on some fees and 50% on another.
     public record FeeItem(
             @NotBlank(message = "Fee is required") String feeId,

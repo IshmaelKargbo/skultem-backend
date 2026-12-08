@@ -140,7 +140,7 @@ public class FeeController {
                         @AuthenticationPrincipal(expression = "activeSchoolId") String school,
                         @Valid @RequestBody CreateFeeStructureDTO param) {
 
-                Gender gender = param.gender() != null ? Gender.valueOf(param.gender()) : null;
+                Gender gender = genderOf(param.gender());
 
                 var payload = new StructureRecord(school, Type.valueOf(param.type()), param.classIds(),
                                 param.studentIds(), param.feeCategory(), param.termId(),
@@ -162,7 +162,7 @@ public class FeeController {
                         @PathVariable String feeId,
                         @Valid @RequestBody UpdateFeeStructureDTO param) {
 
-                Gender gender = param.gender() != null ? Gender.valueOf(param.gender()) : null;
+                Gender gender = genderOf(param.gender());
 
                 var payload = new UpdateRecord(school, feeId, param.feeCategory(), param.termId(),
                                 param.amount(), param.dueDate(), param.allowInstallment(), param.description(),
@@ -223,10 +223,10 @@ public class FeeController {
 
                 Boolean newStudentsOnly = "NEW".equalsIgnoreCase(studentType) ? Boolean.TRUE : null;
                 Boolean oldStudentsOnly = "OLD".equalsIgnoreCase(studentType) ? Boolean.TRUE : null;
-                Gender genderFilter = gender != null && !gender.isBlank() ? Gender.valueOf(gender.toUpperCase()) : null;
+                Gender genderFilter = genderOf(gender);
 
-                var res = listFeeStructureBySchoolUseCase.execute(school, academicYearId, page - 1, size, termId,
-                                classId, newStudentsOnly, oldStudentsOnly, genderFilter, sortBy, direction);
+                var res = listFeeStructureBySchoolUseCase.execute(school, academicYearId, pageIndex(page),
+                                pageSize(size), termId, classId, newStudentsOnly, oldStudentsOnly, genderFilter, sortBy, direction);
                 var list = res.getContent();
                 Map<String, Object> meta = Map.of(
                                 "page", res.getNumber() + 1,
@@ -265,7 +265,7 @@ public class FeeController {
 
         @SectionScoped
         @PostMapping("/discount")
-        @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR', 'ACCOUNTANT') and @sectionScope.student(#school, #param.studentId()) and @sectionScope.feeStructures(#school, #param.fees().![feeId()])")
+        @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR', 'ACCOUNTANT') and @sectionScope.student(#school, #param.studentId()) and @sectionScope.feeStructures(#school, #param.feeIds())")
         public ApiResponse<Object> applyDiscount(
                         @AuthenticationPrincipal(expression = "activeSchoolId") String school,
                         @Valid @RequestBody CreateFeeDiscountDTO param) {
@@ -279,8 +279,8 @@ public class FeeController {
                 return new ApiResponse<>("success", 200, "create fee discount successfully", null);
         }
 
-    @com.moriba.skultem.infrastructure.security.SectionNeutral
-    @DeleteMapping("/discount/{discountId}")
+        @SectionNeutral
+        @DeleteMapping("/discount/{discountId}")
         @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR', 'ACCOUNTANT')")
         public ApiResponse<Object> deleteDiscount(
                         @AuthenticationPrincipal(expression = "activeSchoolId") String school,
@@ -290,15 +290,15 @@ public class FeeController {
                 return new ApiResponse<>("success", 200, "Fee discount deleted successfully", null);
         }
 
-    @com.moriba.skultem.infrastructure.security.SectionNeutral
-    @GetMapping("/discount")
+        @SectionNeutral
+        @GetMapping("/discount")
         @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR', 'ACCOUNTANT')")
         public ApiResponse<List<FeeDiscountDTO>> listAllDiscount(
                         @AuthenticationPrincipal(expression = "activeSchoolId") String school,
                         @RequestParam(required = true, defaultValue = "10") Integer size,
                         @RequestParam(required = true, defaultValue = "1") Integer page) {
 
-                var res = listFeeDiscountBySchoolUseCase.execute(school, page - 1, size);
+                var res = listFeeDiscountBySchoolUseCase.execute(school, pageIndex(page), pageSize(size));
                 var list = res.getContent();
                 Map<String, Object> meta = Map.of(
                                 "page", res.getNumber() + 1,
@@ -321,13 +321,13 @@ public class FeeController {
                         @RequestParam(required = true) String session,
                         @RequestParam(required = false) String academicYearId) {
 
-                var res = feeSvc.getClassFeeDetail(school, session, term, academicYearId, page, size);
+                var res = feeSvc.getClassFeeDetail(school, session, term, academicYearId, pageIndex(page) + 1, size);
 
                 return new ApiResponse<>("success", 200, "Class fee details fetch successfully", res);
         }
 
-    @com.moriba.skultem.infrastructure.security.SectionNeutral
-    @GetMapping("/discount/report")
+        @SectionNeutral
+        @GetMapping("/discount/report")
         @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR', 'ACCOUNTANT')")
         public ApiResponse<FeeDiscountReportDTO> calculateDiscountReport(
                         @AuthenticationPrincipal(expression = "activeSchoolId") String school) {
@@ -340,7 +340,7 @@ public class FeeController {
         @SectionScoped
         @GetMapping("/ledger")
         @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR', 'ACCOUNTANT')")
-        public ApiResponse<StudentLedgerPagedDTO> applyDiscount(
+        public ApiResponse<StudentLedgerPagedDTO> listLedger(
                         @AuthenticationPrincipal(expression = "activeSchoolId") String school,
                         @RequestParam(required = false) String academicYearId,
                         @RequestParam(required = false) String search,
@@ -351,8 +351,8 @@ public class FeeController {
                         @RequestParam(required = true, defaultValue = "10") Integer size,
                         @RequestParam(required = true, defaultValue = "1") Integer page) {
 
-                var res = listStudentLedgerBySchoolUseCase.execute(school, academicYearId, page - 1, size, search,
-                                classId, type, termId, "asc".equalsIgnoreCase(sort));
+                var res = listStudentLedgerBySchoolUseCase.execute(school, academicYearId, pageIndex(page),
+                                pageSize(size), search, classId, type, termId, "asc".equalsIgnoreCase(sort));
                 Map<String, Object> meta = Map.of(
                                 "page", res.page() + 1,
                                 "size", res.size(),
@@ -364,7 +364,7 @@ public class FeeController {
                                 meta);
         }
 
-        @com.moriba.skultem.infrastructure.security.SectionNeutral
+        @SectionNeutral
         @PostMapping("/ledger/recompute")
         @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR')")
         public ApiResponse<RecomputeStudentLedgerBalancesUseCase.Result> recomputeLedgerBalances(
@@ -379,7 +379,7 @@ public class FeeController {
 
         // Students charged a "new students only" fee while marked old, or the other way round (how a student ends up
         // with both the new and the old student fee). GET lists them; POST takes off the ones with no payment/discount.
-        @com.moriba.skultem.infrastructure.security.SectionNeutral
+        @SectionNeutral
         @GetMapping("/wrong-group-charges")
         @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR', 'ACCOUNTANT')")
         public ApiResponse<FixWrongGroupFeesUseCase.Result> wrongGroupCharges(
@@ -388,7 +388,7 @@ public class FeeController {
                 return new ApiResponse<>("success", 200, res.items().size() + " wrong new/old student charge(s) found", res);
         }
 
-        @com.moriba.skultem.infrastructure.security.SectionNeutral
+        @SectionNeutral
         @PostMapping("/wrong-group-charges/fix")
         @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR')")
         public ApiResponse<FixWrongGroupFeesUseCase.Result> fixWrongGroupCharges(
@@ -398,8 +398,8 @@ public class FeeController {
                                 + (res.needsAttention() > 0 ? ", " + res.needsAttention() + " need a look first" : ""), res);
         }
 
-    @com.moriba.skultem.infrastructure.security.SectionNeutral
-    @GetMapping("/ledger/report")
+        @SectionNeutral
+        @GetMapping("/ledger/report")
         @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR', 'ACCOUNTANT')")
         public ApiResponse<StudentLedgerReportDTO> calculateLedgerReport(
                         @AuthenticationPrincipal(expression = "activeSchoolId") String school,
@@ -418,8 +418,8 @@ public class FeeController {
 
         // The platform fee (Skultem's, collected by the school on its behalf) - kept off the student
         // ledger above so the two are never mistaken for each other.
-    @com.moriba.skultem.infrastructure.security.SectionNeutral
-    @GetMapping("/platform/report")
+        @SectionNeutral
+        @GetMapping("/platform/report")
         @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR', 'ACCOUNTANT')")
         public ApiResponse<PlatformFeeReportDTO> platformFeeReport(
                         @AuthenticationPrincipal(expression = "activeSchoolId") String school,
@@ -434,8 +434,8 @@ public class FeeController {
                 return new ApiResponse<>("success", 200, "Platform fee report fetched successfully", res);
         }
 
-    @com.moriba.skultem.infrastructure.security.SectionNeutral
-    @GetMapping("/platform/entries")
+        @SectionNeutral
+        @GetMapping("/platform/entries")
         @PreAuthorize("@permissionService.hasAnySchoolRole(#school, 'OWNER', 'PRINCIPAL', 'SUPER_ADMIN', 'PROPRIETOR', 'ACCOUNTANT')")
         public ApiResponse<List<StudentLedgerDTO>> platformFeeEntries(
                         @AuthenticationPrincipal(expression = "activeSchoolId") String school,
@@ -448,8 +448,8 @@ public class FeeController {
                         @RequestParam(required = true, defaultValue = "10") Integer size,
                         @RequestParam(required = true, defaultValue = "1") Integer page) {
 
-                var res = listPlatformFeeEntriesUseCase.execute(school, academicYearId, page - 1, size, search,
-                                classId, type, termId, "asc".equalsIgnoreCase(sort));
+                var res = listPlatformFeeEntriesUseCase.execute(school, academicYearId, pageIndex(page),
+                                pageSize(size), search, classId, type, termId, "asc".equalsIgnoreCase(sort));
                 Map<String, Object> meta = Map.of(
                                 "page", res.getNumber() + 1,
                                 "size", res.getSize(),
@@ -468,7 +468,7 @@ public class FeeController {
                         @RequestParam(required = true, defaultValue = "10") Integer size,
                         @RequestParam(required = true, defaultValue = "1") Integer page) {
 
-                var res = feeCategoryBySchoolUseCase.execute(school, page - 1, size);
+                var res = feeCategoryBySchoolUseCase.execute(school, pageIndex(page), pageSize(size));
                 var list = res.getContent();
                 Map<String, Object> meta = Map.of(
                                 "page", res.getNumber() + 1,
@@ -478,6 +478,21 @@ public class FeeController {
 
                 return new ApiResponse<>("success", 200, "Fee category fetched successfully", list,
                                 meta);
+        }
+
+        /** 1-based page from the client to a 0-based index; page 0 or below means the first page, not a 400. */
+        private static int pageIndex(Integer page) {
+                return page == null || page < 1 ? 0 : page - 1;
+        }
+
+        /** At least one row a page - a size of 0 or below would make the page request throw. */
+        private static int pageSize(Integer size) {
+                return size == null || size < 1 ? 10 : size;
+        }
+
+        /** Gender in any case (male, MALE); blank means not set. */
+        private static Gender genderOf(String gender) {
+                return gender == null || gender.isBlank() ? null : Gender.valueOf(gender.trim().toUpperCase());
         }
 
         private static List<com.moriba.skultem.domain.vo.FeeInstallment> installmentsOf(

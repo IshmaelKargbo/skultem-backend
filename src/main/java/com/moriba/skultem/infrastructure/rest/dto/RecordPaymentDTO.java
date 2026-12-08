@@ -32,6 +32,11 @@ public record RecordPaymentDTO(
         String note
 ) {
 
+    /** The fee ids alone - what the controller's section check reads, without a SpEL projection. */
+    public List<String> feeIds() {
+        return allocations == null ? List.of() : allocations.stream().map(PaymentItemDTO::feeId).toList();
+    }
+
     public record PaymentItemDTO(
 
             @NotBlank(message = "Fee is required")

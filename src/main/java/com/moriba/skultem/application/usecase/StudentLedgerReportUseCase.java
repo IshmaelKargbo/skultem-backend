@@ -5,13 +5,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.moriba.skultem.application.dto.StudentLedgerReportDTO;
 import com.moriba.skultem.application.services.SectionScopeService;
 import com.moriba.skultem.domain.model.StudentLedgerEntry;
 import com.moriba.skultem.domain.repository.StudentLedgerEntryRepository;
+import com.moriba.skultem.domain.repository.StudentLedgerEntryRepository.LedgerSum;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -42,24 +42,27 @@ public class StudentLedgerReportUseCase {
             }
         }
 
-        List<StudentLedgerEntry> entries = repo.searchSchoolEntries(academicYear.getId(), schoolId, search, classId,
-                entryType, termId, sectionScopeService.restrictedLevels(), Pageable.unpaged()).getContent();
-        return totals(entries);
+        // Summed in the database (one row per student/type/direction), not loaded entry by entry.
+        var sums = repo.sumSchoolEntries(academicYear.getId(), schoolId, search, classId, entryType, termId,
+                sectionScopeService.restrictedLevels());
+        return totals(sums);
     }
 
-    static StudentLedgerReportDTO totals(List<StudentLedgerEntry> entries) {
+    static StudentLedgerReportDTO totals(List<LedgerSum> sums) {
         BigDecimal debit = BigDecimal.ZERO, credit = BigDecimal.ZERO, charged = BigDecimal.ZERO,
                 discounts = BigDecimal.ZERO, payments = BigDecimal.ZERO, refunds = BigDecimal.ZERO,
                 adjustments = BigDecimal.ZERO;
+        long entries = 0;
         Set<String> students = new HashSet<>();
-        for (var e : entries) {
-            BigDecimal d = e.getDebit() == null ? BigDecimal.ZERO : e.getDebit();
-            BigDecimal c = e.getCredit() == null ? BigDecimal.ZERO : e.getCredit();
+        for (var e : sums) {
+            BigDecimal d = e.debit() == null ? BigDecimal.ZERO : e.debit();
+            BigDecimal c = e.credit() == null ? BigDecimal.ZERO : e.credit();
             debit = debit.add(d);
             credit = credit.add(c);
-            if (e.getStudentId() != null) students.add(e.getStudentId());
+            entries += e.entries();
+            if (e.studentId() != null) students.add(e.studentId());
             BigDecimal net = d.subtract(c);
-            switch (e.getTransactionType()) {
+            switch (e.type()) {
                 case FEE_ASSINMENT -> charged = charged.add(net);
                 case DISCOUNT -> discounts = discounts.subtract(net);
                 case PAYMENT -> payments = payments.subtract(net);
@@ -68,6 +71,6 @@ public class StudentLedgerReportUseCase {
             }
         }
         return new StudentLedgerReportDTO(debit, credit, debit.subtract(credit), charged, discounts, payments,
-                refunds, adjustments, entries.size(), students.size());
+                refunds, adjustments, entries, students.size());
     }
 }

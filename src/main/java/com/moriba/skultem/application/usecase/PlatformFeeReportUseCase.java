@@ -5,13 +5,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import com.moriba.skultem.application.dto.PlatformFeeReportDTO;
 import com.moriba.skultem.application.services.SectionScopeService;
 import com.moriba.skultem.domain.model.StudentLedgerEntry;
 import com.moriba.skultem.domain.repository.StudentLedgerEntryRepository;
+import com.moriba.skultem.domain.repository.StudentLedgerEntryRepository.LedgerSum;
 import com.moriba.skultem.domain.service.FeeCollectionCalculator;
 
 import jakarta.transaction.Transactional;
@@ -42,25 +42,26 @@ public class PlatformFeeReportUseCase {
                 throw new IllegalArgumentException("Unknown ledger entry type: " + type);
             }
         }
-        var entries = repo.searchPlatformEntries(academicYear.getId(), schoolId, search, classId, entryType, termId,
-                sectionScopeService.restrictedLevels(), Pageable.unpaged()).getContent();
-        return totals(entries);
+        // Summed in the database (one row per student/type/direction), not loaded entry by entry.
+        var sums = repo.sumPlatformEntries(academicYear.getId(), schoolId, search, classId, entryType, termId,
+                sectionScopeService.restrictedLevels());
+        return totals(sums);
     }
 
-    static PlatformFeeReportDTO totals(List<StudentLedgerEntry> entries) {
+    static PlatformFeeReportDTO totals(List<LedgerSum> sums) {
         BigDecimal expected = BigDecimal.ZERO, collected = BigDecimal.ZERO, discounts = BigDecimal.ZERO;
         Map<String, BigDecimal> owedByStudent = new HashMap<>();
-        for (var e : entries) {
-            BigDecimal d = e.getDebit() == null ? BigDecimal.ZERO : e.getDebit();
-            BigDecimal c = e.getCredit() == null ? BigDecimal.ZERO : e.getCredit();
-            if (e.getTransactionType() == StudentLedgerEntry.TransactionType.DISCOUNT) {
+        for (var e : sums) {
+            BigDecimal d = e.debit() == null ? BigDecimal.ZERO : e.debit();
+            BigDecimal c = e.credit() == null ? BigDecimal.ZERO : e.credit();
+            if (e.type() == StudentLedgerEntry.TransactionType.DISCOUNT) {
                 discounts = discounts.add(c).subtract(d);
-            } else if (e.getTransactionType() == StudentLedgerEntry.TransactionType.FEE_ASSINMENT) {
+            } else if (e.type() == StudentLedgerEntry.TransactionType.FEE_ASSINMENT) {
                 expected = expected.add(d).subtract(c);
             } else {
                 collected = collected.add(c).subtract(d);
             }
-            owedByStudent.merge(e.getStudentId() == null ? "" : e.getStudentId(), d.subtract(c), BigDecimal::add);
+            owedByStudent.merge(e.studentId() == null ? "" : e.studentId(), d.subtract(c), BigDecimal::add);
         }
         BigDecimal outstanding = BigDecimal.ZERO;
         long owing = 0;

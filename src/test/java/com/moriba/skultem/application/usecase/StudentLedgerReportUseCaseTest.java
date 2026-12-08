@@ -3,20 +3,22 @@ package com.moriba.skultem.application.usecase;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.moriba.skultem.domain.model.StudentLedgerEntry;
 import com.moriba.skultem.domain.model.StudentLedgerEntry.Direction;
 import com.moriba.skultem.domain.model.StudentLedgerEntry.TransactionType;
+import com.moriba.skultem.domain.repository.StudentLedgerEntryRepository.LedgerSum;
 
 class StudentLedgerReportUseCaseTest {
 
-    private static StudentLedgerEntry entry(String student, TransactionType type, Direction direction, long amount) {
-        return StudentLedgerEntry.create("e", "s", "y", student, "t", type, direction, BigDecimal.valueOf(amount), "r",
-                "x", Instant.now(), BigDecimal.ZERO);
+    // One summed database row standing for a single entry.
+    private static LedgerSum entry(String student, TransactionType type, Direction direction, long amount) {
+        BigDecimal value = BigDecimal.valueOf(amount);
+        return direction == Direction.DEBIT
+                ? new LedgerSum(student, type, value, BigDecimal.ZERO, 1)
+                : new LedgerSum(student, type, BigDecimal.ZERO, value, 1);
     }
 
     @Test
@@ -34,5 +36,18 @@ class StudentLedgerReportUseCaseTest {
         assertThat(r.netBalance()).isEqualByComparingTo("300");
         assertThat(r.entries()).isEqualTo(5);
         assertThat(r.students()).isEqualTo(2);
+    }
+
+    @Test
+    void groupedRowsCountEveryEntryInThem() {
+        // Three payments by the same student come back from the database as one row.
+        var r = StudentLedgerReportUseCase.totals(List.of(
+                new LedgerSum("a", TransactionType.FEE_ASSINMENT, BigDecimal.valueOf(900), BigDecimal.ZERO, 1),
+                new LedgerSum("a", TransactionType.PAYMENT, BigDecimal.ZERO, BigDecimal.valueOf(600), 3)));
+
+        assertThat(r.payments()).isEqualByComparingTo("600");
+        assertThat(r.netBalance()).isEqualByComparingTo("300");
+        assertThat(r.entries()).isEqualTo(4);
+        assertThat(r.students()).isEqualTo(1);
     }
 }

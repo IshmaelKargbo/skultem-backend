@@ -142,9 +142,27 @@ public interface StudentLedgerEntryJpaRepository
         default Page<StudentLedgerEntryEntity> searchSchoolEntries(String academicYearId, String schoolId,
                         String search, String classId, TransactionType type, String termId,
                         Collection<Level> levels, Pageable pageable) {
+                return findAll(searchSchoolSpec(academicYearId, schoolId, search, classId, type, termId, levels),
+                                pageable);
+        }
+
+        /**
+         * The filter behind {@link #searchSchoolEntries} on its own, so the report totals can be summed in the
+         * database over exactly the rows the list shows.
+         */
+        static Specification<StudentLedgerEntryEntity> searchSchoolSpec(String academicYearId, String schoolId,
+                        String search, String classId, TransactionType type, String termId, Collection<Level> levels) {
                 var spec = narrowedBy(academicYearId, schoolId, search, classId, type, termId)
                                 .and(schoolFeeEntries(schoolId));
-                return findAll(atLevels(spec, academicYearId, schoolId, levels), pageable);
+                return atLevels(spec, academicYearId, schoolId, levels);
+        }
+
+        /** The filter behind {@link #searchPlatformEntries} on its own - see {@link #searchSchoolSpec}. */
+        static Specification<StudentLedgerEntryEntity> searchPlatformSpec(String academicYearId, String schoolId,
+                        String search, String classId, TransactionType type, String termId, Collection<Level> levels) {
+                var spec = narrowedBy(academicYearId, schoolId, search, classId, type, termId)
+                                .and(platformFeeEntries(schoolId));
+                return atLevels(spec, academicYearId, schoolId, levels);
         }
 
         /** Only the platform fee's entries, narrowed the same way - see {@link #narrowedBy}. */
@@ -157,9 +175,8 @@ public interface StudentLedgerEntryJpaRepository
         default Page<StudentLedgerEntryEntity> searchPlatformEntries(String academicYearId, String schoolId,
                         String search, String classId, TransactionType type, String termId,
                         Collection<Level> levels, Pageable pageable) {
-                var spec = narrowedBy(academicYearId, schoolId, search, classId, type, termId)
-                                .and(platformFeeEntries(schoolId));
-                return findAll(atLevels(spec, academicYearId, schoolId, levels), pageable);
+                return findAll(searchPlatformSpec(academicYearId, schoolId, search, classId, type, termId, levels),
+                                pageable);
         }
 
         /** Only students enrolled that year at one of these levels; levels == null leaves spec as it is. */

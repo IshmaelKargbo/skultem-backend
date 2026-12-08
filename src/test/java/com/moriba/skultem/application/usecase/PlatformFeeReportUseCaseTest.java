@@ -3,20 +3,22 @@ package com.moriba.skultem.application.usecase;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.moriba.skultem.domain.model.StudentLedgerEntry;
 import com.moriba.skultem.domain.model.StudentLedgerEntry.Direction;
 import com.moriba.skultem.domain.model.StudentLedgerEntry.TransactionType;
+import com.moriba.skultem.domain.repository.StudentLedgerEntryRepository.LedgerSum;
 
 class PlatformFeeReportUseCaseTest {
 
-    private static StudentLedgerEntry entry(String student, TransactionType type, Direction direction, String amount) {
-        return StudentLedgerEntry.create("e", "s", "y", student, "t", type, direction, new BigDecimal(amount), "r",
-                "x", Instant.now(), BigDecimal.ZERO);
+    // One summed database row standing for a single entry.
+    private static LedgerSum entry(String student, TransactionType type, Direction direction, String amount) {
+        BigDecimal value = new BigDecimal(amount);
+        return direction == Direction.DEBIT
+                ? new LedgerSum(student, type, value, BigDecimal.ZERO, 1)
+                : new LedgerSum(student, type, BigDecimal.ZERO, value, 1);
     }
 
     @Test

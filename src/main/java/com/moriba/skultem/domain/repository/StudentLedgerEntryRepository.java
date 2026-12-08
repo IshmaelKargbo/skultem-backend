@@ -1,5 +1,6 @@
 package com.moriba.skultem.domain.repository;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -58,6 +59,23 @@ public interface StudentLedgerEntryRepository {
         Page<StudentLedgerEntry> searchPlatformEntries(String academicYearId, String schoolId, String search,
                         String classId, StudentLedgerEntry.TransactionType type, String termId,
                         Collection<Level> levels, Pageable pageable);
+
+        /**
+         * Ledger amounts summed in the database for one student and entry type: what the report totals are built
+         * from, so a report never loads the entries themselves. A student/type can come back as more than one row
+         * (e.g. one for its debits, one for its credits) - callers just add them up.
+         */
+        record LedgerSum(String studentId, StudentLedgerEntry.TransactionType type, BigDecimal debit,
+                        BigDecimal credit, long entries) {
+        }
+
+        /** {@link #searchSchoolEntries} (section-limited, levels null = whole school), summed - see {@link LedgerSum}. */
+        List<LedgerSum> sumSchoolEntries(String academicYearId, String schoolId, String search, String classId,
+                        StudentLedgerEntry.TransactionType type, String termId, Collection<Level> levels);
+
+        /** {@link #searchPlatformEntries} (section-limited, levels null = whole school), summed - see {@link LedgerSum}. */
+        List<LedgerSum> sumPlatformEntries(String academicYearId, String schoolId, String search, String classId,
+                        StudentLedgerEntry.TransactionType type, String termId, Collection<Level> levels);
 
         /** Only the platform fee's entries for a year: the fee charged to students and payments towards it. */
         Page<StudentLedgerEntry> findPlatformEntries(String academicYearId, String schoolId, Pageable pageable);
