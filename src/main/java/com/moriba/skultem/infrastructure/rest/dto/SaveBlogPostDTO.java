@@ -21,5 +21,7 @@ public record SaveBlogPostDTO(
         List<@Size(max = 40) String> tags,
         boolean published,
         // The category it goes in; blank or left out = none.
-        String categoryId) {
+        String categoryId,
+        // Keys of the product features it is about (BlogFeatureService), up to 10; left out = none.
+        @Size(max = 10, message = "A post can be about at most 10 features") List<@Size(max = 60) String> features) {
 }

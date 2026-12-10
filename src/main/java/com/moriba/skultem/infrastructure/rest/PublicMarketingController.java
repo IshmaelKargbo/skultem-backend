@@ -33,6 +33,7 @@ public class PublicMarketingController {
     private final com.moriba.skultem.application.services.MarketingVideoService videoService;
     private final BlogPostService blogPostService;
     private final com.moriba.skultem.application.services.BlogCategoryService blogCategoryService;
+    private final com.moriba.skultem.application.services.BlogFeatureService blogFeatureService;
     private final ContactMessageService contactMessageService;
     private final com.moriba.skultem.application.services.PlatformSettingsService platformSettings;
 
@@ -56,13 +57,23 @@ public class PublicMarketingController {
                 blogCategoryService.listPublished());
     }
 
+    // The product features that have published posts, core features first then modules by category, each with its
+    // published post count. A feature's page on the site can link to /blog?feature=<key>.
+    @GetMapping("/blog/features")
+    public ApiResponse<List<com.moriba.skultem.application.dto.BlogFeatureDTO>> features() {
+        return new ApiResponse<>("success", 200, "Blog features fetched successfully",
+                blogFeatureService.listPublished());
+    }
+
     // category: a category's slug (from /blog/categories) to list only its posts.
+    // feature: a feature's key (from /blog/features), e.g. "payroll", to list only posts about it.
     @GetMapping("/blog")
     public ApiResponse<List<BlogPostDTO>> posts(
             @RequestParam(required = false) String tag,
             @RequestParam(required = false) String category,
+            @RequestParam(required = false) String feature,
             @RequestParam(defaultValue = "10") Integer size, @RequestParam(defaultValue = "1") Integer page) {
-        var res = blogPostService.listPublished(page, size, tag, category);
+        var res = blogPostService.listPublished(page, size, tag, category, feature);
         Map<String, Object> meta = Map.of(
                 "page", res.getNumber() + 1,
                 "size", res.getSize(),

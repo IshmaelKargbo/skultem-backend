@@ -37,14 +37,15 @@ public class BlogPostService {
     private final BlogPostJpaRepository repo;
     private final R2StorageService storage;
     private final BlogCategoryService categoryService;
+    private final BlogFeatureService featureService;
 
     // Admin: every post, drafts included, newest first. List rows carry no body. category: a category id,
-    // "none" for posts without one, or blank for all.
-    public Page<BlogPostDTO> list(int page, int size, String category) {
+    // "none" for posts without one, or blank for all. feature: a feature key, or blank for all.
+    public Page<BlogPostDTO> list(int page, int size, String category, String feature) {
         boolean none = "none".equalsIgnoreCase(category == null ? "" : category.trim());
         UUID categoryId = none ? null : categoryService.resolve(category);
         var categories = categoryService.byId();
-        return repo.findForAdmin(categoryId, none,
+        return repo.findForAdmin(categoryId, none, BlogFeatureService.filter(feature),
                 PageableMapper.toPage(page, size, Sort.by(Sort.Direction.DESC, "createdAt")))
                 .map(e -> toDTO(e, false, categories));
     }
@@ -70,11 +71,13 @@ public class BlogPostService {
         repo.delete(find(id));
     }
 
-    // Public: published posts only. category: a category's slug, or blank for every category.
-    public Page<BlogPostDTO> listPublished(int page, int size, String tag, String category) {
+    // Public: published posts only. category: a category's slug, or blank for every category. feature: a feature
+    // key (BlogFeatureService), or blank for every feature.
+    public Page<BlogPostDTO> listPublished(int page, int size, String tag, String category, String feature) {
         var pageable = PageRequest.of(Math.max(page, 1) - 1, Math.min(Math.max(size, 1), 50));
         var categories = categoryService.byId();
-        return repo.findPublished(tag == null ? "" : tag.trim(), categoryService.idForSlug(category), pageable)
+        return repo.findPublished(tag == null ? "" : tag.trim(), categoryService.idForSlug(category),
+                BlogFeatureService.filter(feature), pageable)
                 .map(e -> toDTO(e, false, categories));
     }
 
@@ -146,6 +149,7 @@ public class BlogPostService {
         e.setCoverImageUrl(images.isEmpty() ? null : images.get(0));
         e.setAuthorName(blankToNull(p.authorName()));
         e.setCategoryId(categoryService.resolve(p.categoryId()));
+        e.setFeatures(featureService.normalize(p.features()));
         e.setTags(p.tags() == null ? null : p.tags().stream().map(t -> t.trim().toLowerCase(Locale.ROOT))
                 .filter(t -> !t.isEmpty() && !t.contains(",")).distinct().reduce((a, b) -> a + "," + b).orElse(null));
 
@@ -198,7 +202,7 @@ public class BlogPostService {
         return v == null || v.isBlank() ? null : v.trim();
     }
 
-    private static BlogPostDTO toDTO(BlogPostEntity e, boolean withContent,
+    private BlogPostDTO toDTO(BlogPostEntity e, boolean withContent,
             java.util.Map<UUID, com.moriba.skultem.infrastructure.persistence.entity.BlogCategoryEntity> categories) {
         var category = e.getCategoryId() == null ? null : categories.get(e.getCategoryId());
         List<String> tags = e.getTags() == null || e.getTags().isBlank() ? List.of()
@@ -210,6 +214,6 @@ public class BlogPostService {
                 withContent ? BlogHtmlSanitizer.clean(e.getContent()) : null, e.getCoverImageUrl(), images, e.getAuthorName(), tags, e.isPublished(),
                 e.getPublishedAt(), e.getCreatedAt(), e.getUpdatedAt(),
                 category == null ? null : category.getId().toString(), category == null ? null : category.getName(),
-                category == null ? null : category.getSlug());
+                category == null ? null : category.getSlug(), featureService.refs(e.getFeatures()));
     }
 }

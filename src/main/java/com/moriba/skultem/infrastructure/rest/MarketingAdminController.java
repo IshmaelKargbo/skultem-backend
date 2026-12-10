@@ -42,6 +42,7 @@ public class MarketingAdminController {
     private final com.moriba.skultem.application.services.MarketingVideoService videoService;
     private final BlogPostService blogPostService;
     private final com.moriba.skultem.application.services.BlogCategoryService blogCategoryService;
+    private final com.moriba.skultem.application.services.BlogFeatureService blogFeatureService;
     private final ContactMessageService contactMessageService;
 
     private static Map<String, Object> meta(Page<?> res) {
@@ -142,14 +143,31 @@ public class MarketingAdminController {
         return new ApiResponse<>("success", 200, "Category deleted successfully", null);
     }
 
+    // ---- Blog features (a fixed list: the core features and the installable modules) ----
+
+    @GetMapping("/blog/features")
+    public ApiResponse<List<com.moriba.skultem.application.dto.BlogFeatureDTO>> listFeatures() {
+        return new ApiResponse<>("success", 200, "Blog features fetched successfully", blogFeatureService.list());
+    }
+
+    // The features a post seems to be about, from its words - for the editor's Suggest button. Nothing is saved.
+    @PostMapping("/blog/features/suggest")
+    public ApiResponse<List<String>> suggestFeatures(@RequestBody SaveBlogPostDTO param) {
+        return new ApiResponse<>("success", 200, "Features suggested",
+                com.moriba.skultem.application.services.BlogFeatureService.suggest(param.title(), param.excerpt(),
+                        param.tags() == null ? null : String.join(",", param.tags()), param.content()));
+    }
+
     // ---- Blog posts ----
 
-    // category: a category id, "none" for uncategorised posts, or left out for all.
+    // category: a category id, "none" for uncategorised posts, or left out for all. feature: a feature key, or
+    // "none" for posts about no feature.
     @GetMapping("/blog")
     public ApiResponse<List<BlogPostDTO>> listPosts(
             @RequestParam(required = false) String category,
+            @RequestParam(required = false) String feature,
             @RequestParam(defaultValue = "10") Integer size, @RequestParam(defaultValue = "1") Integer page) {
-        var res = blogPostService.list(page, size, category);
+        var res = blogPostService.list(page, size, category, feature);
         return new ApiResponse<>("success", 200, "Blog posts fetched successfully", res.getContent(), meta(res));
     }
 

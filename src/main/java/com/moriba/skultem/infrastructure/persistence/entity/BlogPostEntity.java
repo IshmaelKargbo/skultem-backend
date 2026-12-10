@@ -49,6 +49,10 @@ public class BlogPostEntity {
     // The category it sits in (marketing_blog_categories), or null for none.
     private UUID categoryId;
 
+    // The product features it is about, as comma separated keys (BlogFeatureService), e.g. "payroll,fees".
+    @Column(length = 1000)
+    private String features;
+
     @Column(nullable = false)
     private boolean published;
 

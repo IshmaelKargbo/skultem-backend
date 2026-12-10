@@ -38,13 +38,13 @@ class BlogPostServiceTest {
     }
 
     private static SaveBlogPostDTO post(boolean published, String... images) {
-        return new SaveBlogPostDTO("A post", null, null, "<p>Body</p>", List.of(images), "Team", List.of(), published, null);
+        return new SaveBlogPostDTO("A post", null, null, "<p>Body</p>", List.of(images), "Team", List.of(), published, null, null);
     }
 
     private BlogPostService service() {
         var repo = mock(BlogPostJpaRepository.class);
         when(repo.save(any())).thenAnswer(i -> i.getArgument(0));
-        return new BlogPostService(repo, mock(R2StorageService.class), mock(BlogCategoryService.class));
+        return new BlogPostService(repo, mock(R2StorageService.class), mock(BlogCategoryService.class), new BlogFeatureService(repo));
     }
 
     @Test
@@ -70,11 +70,11 @@ class BlogPostServiceTest {
 
     @Test
     void aTypedSlugIsUsedAsWrittenOrRefused() {
-        var typed = new SaveBlogPostDTO("A post", "my-slug-2", null, "<p>x</p>", List.of(), null, List.of(), false, null);
+        var typed = new SaveBlogPostDTO("A post", "my-slug-2", null, "<p>x</p>", List.of(), null, List.of(), false, null, null);
         assertEquals("my-slug-2", service().create(typed).slug());
 
         for (String bad : new String[] { "My Slug", "my--slug", "-slug", "slug-", "sl_ug", "é" }) {
-            var dto = new SaveBlogPostDTO("A post", bad, null, "<p>x</p>", List.of(), null, List.of(), false, null);
+            var dto = new SaveBlogPostDTO("A post", bad, null, "<p>x</p>", List.of(), null, List.of(), false, null, null);
             assertThatThrownBy(() -> service().create(dto)).isInstanceOf(RuleException.class);
         }
     }
@@ -83,8 +83,8 @@ class BlogPostServiceTest {
     void aTypedSlugAnotherPostUsesIsRefused() {
         var repo = mock(BlogPostJpaRepository.class);
         when(repo.existsBySlug("taken")).thenReturn(true);
-        var svc = new BlogPostService(repo, mock(R2StorageService.class), mock(BlogCategoryService.class));
-        var dto = new SaveBlogPostDTO("A post", "taken", null, "<p>x</p>", List.of(), null, List.of(), false, null);
+        var svc = new BlogPostService(repo, mock(R2StorageService.class), mock(BlogCategoryService.class), new BlogFeatureService(repo));
+        var dto = new SaveBlogPostDTO("A post", "taken", null, "<p>x</p>", List.of(), null, List.of(), false, null, null);
         assertThatThrownBy(() -> svc.create(dto)).isInstanceOf(com.moriba.skultem.application.error.AlreadyExistsException.class);
     }
 
@@ -93,7 +93,7 @@ class BlogPostServiceTest {
         var repo = mock(BlogPostJpaRepository.class);
         when(repo.save(any())).thenAnswer(i -> i.getArgument(0));
         when(repo.existsBySlug("a-post")).thenReturn(true);
-        var svc = new BlogPostService(repo, mock(R2StorageService.class), mock(BlogCategoryService.class));
+        var svc = new BlogPostService(repo, mock(R2StorageService.class), mock(BlogCategoryService.class), new BlogFeatureService(repo));
         assertEquals("a-post-2", svc.create(post(false)).slug());
     }
 
@@ -101,7 +101,7 @@ class BlogPostServiceTest {
     void slugAvailabilityChecksFormatAndUse() {
         var repo = mock(BlogPostJpaRepository.class);
         when(repo.existsBySlug("used")).thenReturn(true);
-        var svc = new BlogPostService(repo, mock(R2StorageService.class), mock(BlogCategoryService.class));
+        var svc = new BlogPostService(repo, mock(R2StorageService.class), mock(BlogCategoryService.class), new BlogFeatureService(repo));
         assertTrue(svc.slugAvailable("free-one", null));
         assertTrue(!svc.slugAvailable("used", null));
         assertTrue(!svc.slugAvailable("Not Valid", null));
@@ -117,13 +117,13 @@ class BlogPostServiceTest {
     void theCategoriesSlugIsReservedForTheSitesCategoryList() {
         var repo = mock(BlogPostJpaRepository.class);
         when(repo.save(any())).thenAnswer(i -> i.getArgument(0));
-        var svc = new BlogPostService(repo, mock(R2StorageService.class), mock(BlogCategoryService.class));
+        var svc = new BlogPostService(repo, mock(R2StorageService.class), mock(BlogCategoryService.class), new BlogFeatureService(repo));
 
-        var typed = new SaveBlogPostDTO("A post", "categories", null, "<p>x</p>", List.of(), null, List.of(), false, null);
+        var typed = new SaveBlogPostDTO("A post", "categories", null, "<p>x</p>", List.of(), null, List.of(), false, null, null);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> svc.create(typed))
                 .isInstanceOf(com.moriba.skultem.application.error.AlreadyExistsException.class);
         // Made from the title, it just gets a number.
-        var fromTitle = new SaveBlogPostDTO("Categories", null, null, "<p>x</p>", List.of(), null, List.of(), false, null);
+        var fromTitle = new SaveBlogPostDTO("Categories", null, null, "<p>x</p>", List.of(), null, List.of(), false, null, null);
         org.assertj.core.api.Assertions.assertThat(svc.create(fromTitle).slug()).isEqualTo("categories-2");
         org.assertj.core.api.Assertions.assertThat(svc.slugAvailable("categories", null)).isFalse();
     }
@@ -138,12 +138,52 @@ class BlogPostServiceTest {
         when(categories.byId()).thenReturn(java.util.Map.of(id,
                 com.moriba.skultem.infrastructure.persistence.entity.BlogCategoryEntity.builder()
                         .id(id).name("Fees").slug("fees").build()));
-        var svc = new BlogPostService(repo, mock(R2StorageService.class), categories);
+        var svc = new BlogPostService(repo, mock(R2StorageService.class), categories, new BlogFeatureService(repo));
 
         var post = svc.create(new SaveBlogPostDTO("A post", null, null, "<p>x</p>", List.of(), null, List.of(), false,
-                id.toString()));
+                id.toString(), null));
 
         org.assertj.core.api.Assertions.assertThat(post.categoryName()).isEqualTo("Fees");
         org.assertj.core.api.Assertions.assertThat(post.categorySlug()).isEqualTo("fees");
+    }
+
+    private static SaveBlogPostDTO about(String... features) {
+        return new SaveBlogPostDTO("A post", null, null, "<p>x</p>", List.of(), null, List.of(), false, null,
+                List.of(features));
+    }
+
+    @Test
+    void aPostCarriesItsFeaturesInCatalogOrderWithLabels() {
+        var post = service().create(about(" Payroll", "fees", "payroll"));
+
+        // Core features come before modules; duplicates and case are cleaned up.
+        assertEquals(List.of("fees", "payroll"), post.features().stream().map(f -> f.key()).toList());
+        assertEquals("Fees & Payments", post.features().get(0).label());
+    }
+
+    @Test
+    void anUnknownFeatureIsRefused() {
+        assertThatThrownBy(() -> service().create(about("payroll", "spaceships")))
+                .isInstanceOf(RuleException.class).hasMessageContaining("spaceships");
+    }
+
+    @Test
+    void aPostWithoutFeaturesHasAnEmptyList() {
+        assertTrue(service().create(post(false)).features().isEmpty());
+    }
+
+    @Test
+    void featuresAreCountedPerFeatureWithPublishedSeparately() {
+        var repo = mock(BlogPostJpaRepository.class);
+        when(repo.featureRows()).thenReturn(List.of(
+                new Object[] { "fees,payroll", true },
+                new Object[] { "fees", false }));
+        var features = new BlogFeatureService(repo);
+
+        var fees = features.list().stream().filter(f -> f.key().equals("fees")).findFirst().orElseThrow();
+        assertEquals(2, fees.postCount());
+        assertEquals(1, fees.publishedCount());
+        // Only features with a published post reach the marketing site.
+        assertEquals(List.of("fees", "payroll"), features.listPublished().stream().map(f -> f.key()).toList());
     }
 }
