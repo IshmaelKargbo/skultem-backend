@@ -18,10 +18,13 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class ListPlatformFeeSettingsUseCase {
     private final PlatformFeeSettingRepository repo;
+    private final com.moriba.skultem.domain.repository.AcademicYearRepository academicYearRepo;
 
     public List<PlatformFeeSettingDTO> execute() {
+        // The active year is only looked up for the few schools with a first-term waiver on record.
         return repo.findAll().stream()
-                .map(s -> PlatformFeeSettingDTO.of(s.getId(), s))
+                .map(s -> PlatformFeeSettingDTO.of(s.getId(), s, s.getFirstTermExemptYearId() == null ? null
+                        : academicYearRepo.findActiveBySchool(s.getId()).map(y -> y.getId()).orElse(null)))
                 .toList();
     }
 }

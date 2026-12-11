@@ -13,6 +13,9 @@ public interface FeeChargePurgeRepository {
     // Who is charged this fee, and how much each has paid towards it.
     List<Charge> charges(String schoolId, String feeId);
 
+    /** Ids of every payment recorded against the fee - their ledger entries point at these. */
+    List<String> paymentIds(String schoolId, String feeId);
+
     // Removes every student's charge, their discounts and the matching ledger entries. Returns the students
     // whose ledger changed, so their running balances can be recomputed.
     List<String> removeCharges(String schoolId, String feeId);

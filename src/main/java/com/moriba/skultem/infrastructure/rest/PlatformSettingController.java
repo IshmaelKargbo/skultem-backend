@@ -94,7 +94,7 @@ public class PlatformSettingController {
         var res = updatePlatformFeeSettingUseCase.execute(schoolId, param.amount(),
                 param.installmentMode() == null ? null
                         : com.moriba.skultem.domain.model.PlatformFeeSetting.InstallmentMode.valueOf(param.installmentMode()),
-                param.termShares());
+                param.termShares(), param.exemptFirstTerm());
         return new ApiResponse<>("success", 200, "Platform fee setting updated successfully", res);
     }
 }

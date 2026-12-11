@@ -36,6 +36,7 @@ class EndpointAuthorizationCoverageTest {
             "PublicMarketingController#testimonials", "PublicMarketingController#posts",
             "PublicMarketingController#post", "PublicMarketingController#contact", "PublicMarketingController#settings",
             "PublicMarketingController#videos", "PublicMarketingController#categories",
+            "PublicMarketingController#features",
             "SchoolController#listPublic",
             // Email: the check behind email fields (public forms use it too; rate-limited, says nothing about
             // accounts), and opening a verification link from an email - the token in it is the proof.

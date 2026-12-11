@@ -57,12 +57,14 @@ public class PublicMarketingController {
                 blogCategoryService.listPublished());
     }
 
-    // The product features that have published posts, core features first then modules by category, each with its
-    // published post count. A feature's page on the site can link to /blog?feature=<key>.
+    // Every product feature the platform has - core features first, then modules by category - for the blog's
+    // feature dropdown. Each carries its published post count; withPostsOnly=true keeps only those with posts.
+    // A feature's page on the site can link to /blog?feature=<key>.
     @GetMapping("/blog/features")
-    public ApiResponse<List<com.moriba.skultem.application.dto.BlogFeatureDTO>> features() {
+    public ApiResponse<List<com.moriba.skultem.application.dto.BlogFeatureDTO>> features(
+            @RequestParam(defaultValue = "false") boolean withPostsOnly) {
         return new ApiResponse<>("success", 200, "Blog features fetched successfully",
-                blogFeatureService.listPublished());
+                withPostsOnly ? blogFeatureService.listPublished() : blogFeatureService.listPublic());
     }
 
     // category: a category's slug (from /blog/categories) to list only its posts.

@@ -40,7 +40,7 @@ import lombok.RequiredArgsConstructor;
  * <ul>
  * <li>Every student charged it gets the new amount, term and wording on their ledger charge, and any discount
  * on it is worked out again (a percentage follows the new amount; a fixed discount is capped at what's still
- * owed).</li>
+ * owed). Payments already made towards it move to its new term with it.</li>
  * <li>When who it applies to changed (new/old students only, gender, term), students who no longer qualify
  * have the charge taken off, and students who now qualify are charged - the same rules a new fee uses.</li>
  * <li>Running balances are recomputed for every student touched.</li>
@@ -120,6 +120,9 @@ public class ReconcileFeeChargesUseCase {
         String termId = fee.getTerm().getId();
         String termName = fee.getTerm().getName();
         String category = fee.getCategory().getName();
+        // A fee moved to another term (edited, or the platform fee's first term waived) takes its payments with it,
+        // so each term's balance stays right.
+        Set<String> paymentIds = new HashSet<>(chargeRepo.paymentIds(schoolId, feeId));
         for (Charge c : kept) {
             Student student = studentOf(c, enrollments);
             List<StudentLedgerEntry> changed = new ArrayList<>();
@@ -135,6 +138,12 @@ public class ReconcileFeeChargesUseCase {
                         entry.reassignPayment(termId, amount, desc);
                         changed.add(entry);
                     }
+                } else if (entry.getTransactionType() == TransactionType.PAYMENT
+                        && paymentIds.contains(entry.getReferenceId())
+                        && !Objects.equals(entry.getTermId(), termId)) {
+                    entry.reassignPayment(termId, entry.getAmount(), describe(TransactionType.PAYMENT, termName,
+                            category, student, entry.getAmount(), entry.getDescription()));
+                    changed.add(entry);
                 } else if (entry.getTransactionType() == TransactionType.DISCOUNT
                         && discounts.containsKey(entry.getReferenceId())) {
                     BigDecimal off = discountAmount(discounts.get(entry.getReferenceId()), amount, c.paid());

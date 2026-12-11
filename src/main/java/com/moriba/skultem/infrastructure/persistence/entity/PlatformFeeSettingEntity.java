@@ -38,5 +38,9 @@ public class PlatformFeeSettingEntity {
     @Column(name = "term_shares", length = 100)
     private String termShares;
 
+    // The academic year whose first term is waived (see PlatformFeeSetting); null = none.
+    @Column(name = "first_term_exempt_year_id")
+    private String firstTermExemptYearId;
+
     private Instant updatedAt;
 }

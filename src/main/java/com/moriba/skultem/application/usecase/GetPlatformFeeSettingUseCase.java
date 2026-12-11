@@ -11,10 +11,12 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class GetPlatformFeeSettingUseCase {
     private final PlatformFeeSettingRepository repo;
+    private final com.moriba.skultem.domain.repository.AcademicYearRepository academicYearRepo;
 
     public PlatformFeeSettingDTO execute(String schoolId) {
         return repo.findBySchool(schoolId)
-                .map(s -> PlatformFeeSettingDTO.of(schoolId, s))
+                .map(s -> PlatformFeeSettingDTO.of(schoolId, s, s.getFirstTermExemptYearId() == null ? null
+                        : academicYearRepo.findActiveBySchool(schoolId).map(y -> y.getId()).orElse(null)))
                 .orElse(PlatformFeeSettingDTO.of(schoolId, null));
     }
 }

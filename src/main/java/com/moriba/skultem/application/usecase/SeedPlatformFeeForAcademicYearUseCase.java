@@ -92,8 +92,11 @@ public class SeedPlatformFeeForAcademicYearUseCase {
 
         // A platform fee seeded before plans existed (or before every term of the year was set up) gets its
         // by-term plan now. Only the schedule changes - no amount already charged moves.
+        // (A year whose first term is waived always has its plan set with the waiver - see
+        // UpdatePlatformFeeSettingUseCase - so it is left alone here.)
         if (!feeJustCreated && !fee.hasInstallmentPlan()
-                && setting.getInstallmentMode() == PlatformFeeSetting.InstallmentMode.BY_TERM) {
+                && setting.getInstallmentMode() == PlatformFeeSetting.InstallmentMode.BY_TERM
+                && !setting.isFirstTermExempt(academicYear.getId())) {
             var plan = setting.planFor(fee.getAmount(),
                     termRepo.findByAcademicYearIdAndSchool(academicYear.getId(), schoolId), academicYear);
             if (!plan.isEmpty()) {
@@ -125,9 +128,10 @@ public class SeedPlatformFeeForAcademicYearUseCase {
             var studentFee = StudentFee.create(schoolId, enrollment, enrollment.getStudent(), fee, null);
             studentFeeRepo.save(studentFee);
 
+            // Charged in the fee's own term - term 2 when the year's first term is waived.
             var description = Generate.generateLedgerDescription(
                     TransactionType.FEE_ASSINMENT,
-                    term.getName(),
+                    fee.getTerm().getName(),
                     fee.getCategory().getName(),
                     enrollment.getStudent().getGivenNames(),
                     enrollment.getStudent().getFamilyName(),
@@ -138,7 +142,7 @@ public class SeedPlatformFeeForAcademicYearUseCase {
                     schoolId,
                     academicYear.getId(),
                     enrollment.getStudent().getId(),
-                    term.getId(),
+                    fee.getTerm().getId(),
                     TransactionType.FEE_ASSINMENT,
                     Direction.DEBIT,
                     fee.getAmount(),
@@ -173,11 +177,19 @@ public class SeedPlatformFeeForAcademicYearUseCase {
                     return created;
                 });
 
-        var fee = FeeStructure.createSystemFee(schoolId, term, category, academicYear, term.getEndDate(),
-                setting.getAmount(), "Platform fee");
+        var terms = termRepo.findByAcademicYearIdAndSchool(academicYear.getId(), schoolId);
+        // A waived first term: charged in term 2 instead, for the full amount less the first part.
+        var chargeTerm = term;
+        if (setting.isFirstTermExempt(academicYear.getId()) && term.getTermNumber() < 2) {
+            var second = setting.chargeTermFor(terms, academicYear);
+            if (second != null) {
+                chargeTerm = second;
+            }
+        }
+        var fee = FeeStructure.createSystemFee(schoolId, chargeTerm, category, academicYear, chargeTerm.getEndDate(),
+                setting.chargeFor(setting.getAmount(), academicYear), "Platform fee");
         // Three parts unless Skultem set this school to pay in full (see PlatformFeeSetting.planFor).
-        fee.applyPlatformPlan(setting.planFor(setting.getAmount(),
-                termRepo.findByAcademicYearIdAndSchool(academicYear.getId(), schoolId), academicYear));
+        fee.applyPlatformPlan(setting.planFor(setting.getAmount(), terms, academicYear));
         feeStructureRepo.save(fee);
         return fee;
     }

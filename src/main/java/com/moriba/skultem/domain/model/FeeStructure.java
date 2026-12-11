@@ -174,6 +174,19 @@ public class FeeStructure extends AggregateRoot<String> {
         touch(Instant.now());
     }
 
+    /**
+     * Moves the platform fee to another term of its year (term 2 while its first term is waived - see
+     * PlatformFeeSetting). Due at that term's end unless a plan is applied after, which sets its own due date.
+     */
+    public void changePlatformTerm(Term term) {
+        if (!system) {
+            throw new RuleException("Only the platform fee's term is set this way");
+        }
+        this.term = term;
+        this.dueDate = term.getEndDate();
+        touch(Instant.now());
+    }
+
     public void update(Term term, FeeCategory category, List<FeeStructureSupplyItem> supplyItems, boolean hasSupply,
             LocalDate dueDate, BigDecimal amount, String description, boolean allowInstallment,
             boolean newStudentsOnly, boolean oldStudentsOnly, Gender gender) {

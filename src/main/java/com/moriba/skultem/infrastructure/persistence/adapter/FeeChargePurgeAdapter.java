@@ -38,6 +38,12 @@ public class FeeChargePurgeAdapter implements FeeChargePurgeRepository {
     }
 
     @Override
+    public List<String> paymentIds(String schoolId, String feeId) {
+        return jdbc.queryForList("SELECT id FROM payments WHERE fee_id = ? AND school_id = ?", String.class, feeId,
+                schoolId);
+    }
+
+    @Override
     public List<String> removeCharges(String schoolId, String feeId) {
         List<String> students = jdbc.queryForList(
                 "SELECT DISTINCT student_id FROM student_fees WHERE fee_id = ? AND school_id = ?", String.class,

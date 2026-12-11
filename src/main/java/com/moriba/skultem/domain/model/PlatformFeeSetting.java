@@ -45,16 +45,29 @@ public class PlatformFeeSetting extends AggregateRoot<String> {
     private InstallmentMode installmentMode = InstallmentMode.BY_TERM;
     private List<Integer> termShares = List.of();
 
+    /**
+     * The academic year whose first term Skultem waived for this school, or null. That year's students are charged
+     * the amount less the first part (see {@link #chargeFor}) and pay the rest over the remaining terms (see
+     * {@link #planFor}). Only that one year: the next one is charged in full.
+     */
+    private String firstTermExemptYearId;
+
     public PlatformFeeSetting(String id, BigDecimal amount, Instant createdAt, Instant updatedAt) {
-        this(id, amount, InstallmentMode.BY_TERM, List.of(), createdAt, updatedAt);
+        this(id, amount, InstallmentMode.BY_TERM, List.of(), null, createdAt, updatedAt);
     }
 
     public PlatformFeeSetting(String id, BigDecimal amount, InstallmentMode installmentMode, List<Integer> termShares,
             Instant createdAt, Instant updatedAt) {
+        this(id, amount, installmentMode, termShares, null, createdAt, updatedAt);
+    }
+
+    public PlatformFeeSetting(String id, BigDecimal amount, InstallmentMode installmentMode, List<Integer> termShares,
+            String firstTermExemptYearId, Instant createdAt, Instant updatedAt) {
         super(id, createdAt);
         this.amount = amount;
         this.installmentMode = installmentMode != null ? installmentMode : InstallmentMode.BY_TERM;
         this.termShares = termShares == null ? List.of() : List.copyOf(termShares);
+        this.firstTermExemptYearId = firstTermExemptYearId;
         touch(updatedAt);
     }
 
@@ -94,6 +107,45 @@ public class PlatformFeeSetting extends AggregateRoot<String> {
         touch(Instant.now());
     }
 
+    /** Waives the first term of this academic year; null takes the waiver off. */
+    public void exemptFirstTermOf(String academicYearId) {
+        this.firstTermExemptYearId = academicYearId;
+        touch(Instant.now());
+    }
+
+    public boolean isFirstTermExempt(String academicYearId) {
+        return academicYearId != null && academicYearId.equals(firstTermExemptYearId);
+    }
+
+    /**
+     * What each student is charged for the year given the full yearly amount: all of it, or - when that year's first
+     * term is waived - all of it less the first part (equal third, or the first term's share).
+     */
+    public BigDecimal chargeFor(BigDecimal fullAmount, AcademicYear academicYear) {
+        if (fullAmount == null || academicYear == null || !isFirstTermExempt(academicYear.getId())) {
+            return fullAmount;
+        }
+        BigDecimal total = fullAmount.setScale(2, RoundingMode.HALF_UP);
+        return total.subtract(firstPart(total));
+    }
+
+    /**
+     * The term the year's platform fee is charged in when the waiver is turned on or off: term 2 while its first
+     * term is waived, term 1 otherwise. Null when the year has no such term (it then stays where it is).
+     */
+    public Term chargeTermFor(List<Term> terms, AcademicYear academicYear) {
+        int number = academicYear != null && isFirstTermExempt(academicYear.getId()) ? 2 : 1;
+        return terms == null ? null
+                : terms.stream().filter(t -> t.getTermNumber() == number).findFirst().orElse(null);
+    }
+
+    private BigDecimal firstPart(BigDecimal total) {
+        return termShares.size() == PARTS
+                ? total.multiply(BigDecimal.valueOf(termShares.get(0))).divide(BigDecimal.valueOf(100), 2,
+                        RoundingMode.HALF_UP)
+                : total.divide(BigDecimal.valueOf(PARTS), 2, RoundingMode.DOWN);
+    }
+
     /** How many parts the platform fee is split into unless Skultem sets a school to pay in full. */
     public static final int PARTS = 3;
 
@@ -102,6 +154,9 @@ public class PlatformFeeSetting extends AggregateRoot<String> {
      * terms each part is a term's, due at that term's end; otherwise the three due dates are spread evenly over the
      * academic year (its last part due on its last day). Empty - pay it all at once - when the mode is FULL or there
      * are no dates to plan against. termShares weights the three parts; otherwise they are equal.
+     * <p>
+     * {@code feeAmount} is the full yearly amount. When the year's first term is waived the first part is dropped,
+     * leaving the other two (which add up to {@link #chargeFor}).
      */
     public List<FeeInstallment> planFor(BigDecimal feeAmount, List<Term> terms, AcademicYear academicYear) {
         if (installmentMode == InstallmentMode.FULL || feeAmount == null) {
@@ -148,6 +203,9 @@ public class PlatformFeeSetting extends AggregateRoot<String> {
             }
             allocated = allocated.add(part);
             plan.add(new FeeInstallment(labels.get(i), part, dates.get(i)));
+        }
+        if (academicYear != null && isFirstTermExempt(academicYear.getId())) {
+            plan.remove(0);
         }
         return plan;
     }

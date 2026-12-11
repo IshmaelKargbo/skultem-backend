@@ -35,24 +35,42 @@ public class BlogFeatureService {
     private static final List<Feature> CORE_FEATURES = List.of(
             new Feature("students", "Students & Enrollment", CORE,
                     "Student records, admissions and enrollment into classes.", false),
+            new Feature("promotions", "Student Promotions", CORE,
+                    "Move students up to their next class at the end of the year.", false),
             new Feature("attendance", "Student Attendance", CORE,
                     "Take daily attendance and follow up on absent students.", false),
             new Feature("fees", "Fees & Payments", CORE,
                     "Fee structures, payments, receipts and outstanding balances.", false),
+            new Feature("transactions", "Transactions & Student Ledger", CORE,
+                    "Every charge, payment and discount on each student's account, term by term.", false),
             new Feature("classes", "Classes, Sections & Streams", CORE,
                     "Organise the school into classes, sections and streams.", false),
             new Feature("teachers-and-parents", "Teachers & Parents", CORE,
                     "Teacher and parent accounts, linked to their classes and children.", false),
+            new Feature("parent-portal", "Parent Portal", CORE,
+                    "Parents follow their children's attendance, grades, report cards and fees.", false),
             new Feature("subjects", "Subjects", CORE,
                     "The subjects taught and who teaches them.", false),
             new Feature("academic-years", "Academic Year & Terms", CORE,
                     "Set up the academic year and its terms.", false),
+            new Feature("calendar", "Events & Calendar", CORE,
+                    "School events, holidays and the academic calendar in one place.", false),
+            new Feature("exam-office", "Exam Office", CORE,
+                    "Collect teachers' marks, approve grades and keep the grade book.", false),
+            new Feature("leader-board", "Leader Board", CORE,
+                    "Rank each class by performance and see which students are rising or slipping.", false),
             new Feature("users-and-roles", "Users & Roles", CORE,
                     "Staff accounts and what each role can see and do.", false),
+            new Feature("security", "Security & Audit Logs", CORE,
+                    "Who did what and when, and which devices are signed in.", false),
             new Feature("dashboard", "Dashboard & Notifications", CORE,
                     "The school at a glance, and notifications for what needs attention.", false),
             new Feature("school-settings", "School Settings", CORE,
-                    "The school's profile, branding and preferences.", false));
+                    "The school's profile, branding and preferences.", false),
+            new Feature("modules", "Modules", CORE,
+                    "Add the modules a school needs, when it needs them.", false),
+            new Feature("mobile-app", "Mobile App", CORE,
+                    "Skultem on parents' and teachers' phones, even offline.", false));
 
     private static final Map<String, Feature> CATALOG = new LinkedHashMap<>();
 
@@ -81,9 +99,16 @@ public class BlogFeatureService {
         }).toList();
     }
 
-    // Public: only features with at least one published post, so the site never links to an empty list.
+    // Public: every feature the platform has, for the marketing site's feature dropdown, each with its published
+    // post count (0 = nothing to read yet). Drafts are never counted here: postCount is the published count too.
+    public List<BlogFeatureDTO> listPublic() {
+        return list().stream().map(f -> new BlogFeatureDTO(f.key(), f.label(), f.group(), f.description(),
+                f.module(), f.publishedCount(), f.publishedCount())).toList();
+    }
+
+    // Only features with at least one published post.
     public List<BlogFeatureDTO> listPublished() {
-        return list().stream().filter(f -> f.publishedCount() > 0).toList();
+        return listPublic().stream().filter(f -> f.publishedCount() > 0).toList();
     }
 
     // The keys a post is being saved with, cleaned and checked: an unknown key is refused. Null for none.
@@ -117,7 +142,16 @@ public class BlogFeatureService {
         words("attendance", "attendance|absent(?:ees?|eeism)?|roll call|late(?:ness)? (?:students?|pupils?)");
         words("fees", "fees?|school fees|tuition|payments?|receipts?|arrears|outstanding balances?|bursar");
         words("classes", "classes|class lists?|sections|streams|class teachers?");
-        words("teachers-and-parents", "parent portal|parent accounts?|teacher accounts?|teachers and parents|parents and teachers");
+        words("promotions", "promot(?:e|ed|ing|ion|ions) (?:students?|pupils?)|student promotions?|class promotions?|repeaters?");
+        words("transactions", "transactions?|student ledgers?|ledgers?|statements? of account|account statements?");
+        words("teachers-and-parents", "parent accounts?|teacher accounts?|teachers and parents|parents and teachers");
+        words("parent-portal", "parent portal|parents? app|parents can (?:see|view|check|follow|track)");
+        words("calendar", "school events?|holidays?|school calendar|events calendar");
+        words("exam-office", "exam office|exams? officers?|grade approval|grade ?book|mark sheets?|marks submissions?");
+        words("leader-board", "leader ?boards?|top (?:students?|performers?)|class rankings?|best performing students?");
+        words("security", "audit (?:logs?|trails?)|login sessions?|security|two-factor|2fa|data protection");
+        words("modules", "modules|add-ons?");
+        words("mobile-app", "mobile app|android|iphone|ios app|offline");
         words("subjects", "subjects|subject teachers?");
         words("academic-years", "academic years?|academic calendar|school terms?|new term|term dates");
         words("users-and-roles", "user roles?|roles and permissions|permissions|user accounts?|access control");

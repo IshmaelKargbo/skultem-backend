@@ -24,6 +24,7 @@ public class PlatformFeeSettingAdapter implements PlatformFeeSettingRepository {
                 .amount(domain.getAmount())
                 .installmentMode(domain.getInstallmentMode())
                 .termShares(PlatformFeeSetting.formatShares(domain.getTermShares()))
+                .firstTermExemptYearId(domain.getFirstTermExemptYearId())
                 .updatedAt(domain.getUpdatedAt())
                 .build();
         repo.save(entity);
@@ -44,6 +45,7 @@ public class PlatformFeeSettingAdapter implements PlatformFeeSettingRepository {
 
     private static PlatformFeeSetting toDomain(com.moriba.skultem.infrastructure.persistence.entity.PlatformFeeSettingEntity e) {
         return new PlatformFeeSetting(e.getId(), e.getAmount(), e.getInstallmentMode(),
-                PlatformFeeSetting.parseShares(e.getTermShares()), e.getUpdatedAt(), e.getUpdatedAt());
+                PlatformFeeSetting.parseShares(e.getTermShares()), e.getFirstTermExemptYearId(), e.getUpdatedAt(),
+                e.getUpdatedAt());
     }
 }

@@ -15,5 +15,8 @@ public record UpdatePlatformFeeSettingDTO(
         String installmentMode,
 
         // Percent per term (e.g. [50, 30, 20]); empty = equal parts; null keeps the current split.
-        java.util.List<Integer> termShares) {
+        java.util.List<Integer> termShares,
+
+        // Waive the first term of the school's current academic year; null keeps it as it is.
+        Boolean exemptFirstTerm) {
 }
